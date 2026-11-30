@@ -125,7 +125,7 @@ const cambiarActivo = async (parametro) => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-parametros">
       <EncabezadoPagina
         titulo="Parámetros de análisis"
         subtitulo="Catálogo de análisis disponibles"

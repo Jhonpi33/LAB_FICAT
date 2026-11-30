@@ -1,7 +1,7 @@
 /**
  * @fileoverview /store/General.js
  * Store GLOBAL de interfaz: lo que no pertenece a ningún modelo del backend
- * pero varias pantallas comparten (menú lateral, título, hora de la última
+ * pero varias pantallas comparten (menú superior, título, hora de la última
  * carga de datos).
  *
  * Escrito con COMPOSITION API ("setup store").
@@ -12,7 +12,7 @@ import { defineStore } from 'pinia'
 export const useGeneralStore = defineStore('general', () => {
   const titulo = ref(import.meta.env.VITE_APP_TITULO || 'Laboratorio de Alimentos · SENA')
 
-  // Si el menú lateral está abierto (lo controla el botón de hamburguesa).
+  // Si el mega-menú está desplegado (lo controla el botón hamburguesa).
   const menuAbierto = ref(false)
 
   // Última vez que una pantalla terminó de traer datos del backend.
@@ -29,5 +29,12 @@ export const useGeneralStore = defineStore('general', () => {
     ultimaSincronizacion.value = new Date()
   }
 
-  return { titulo, menuAbierto, ultimaSincronizacion, urlApi, alternarMenu, marcarSincronizacion }
+  return {
+    titulo,
+    menuAbierto,
+    ultimaSincronizacion,
+    urlApi,
+    alternarMenu,
+    marcarSincronizacion,
+  }
 })

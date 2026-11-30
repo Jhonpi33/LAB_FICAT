@@ -217,7 +217,7 @@ const enviarEstado = async (notificacion, body) => {
 
 <template>
   <q-page class="pagina-bandeja">
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-notificaciones">
       <EncabezadoPagina
         titulo="Notificaciones"
         subtitulo="Bandeja de correo simulado"

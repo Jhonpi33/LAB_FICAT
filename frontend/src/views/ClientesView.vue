@@ -162,7 +162,7 @@ const guardar = async () => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-clientes">
       <EncabezadoPagina
         titulo="Clientes"
         subtitulo="Personas y organizaciones que solicitan análisis"

@@ -407,7 +407,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 
 <template>
   <q-page class="pagina-panel">
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-panel">
       <!-- Encabezado -->
       <header class="animar q-mb-lg">
         <div class="row items-center justify-between q-col-gutter-md">
@@ -463,7 +463,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 
       <!-- KPIs -->
       <template v-if="auth.esStaff">
-        <div class="row q-col-gutter-md q-mb-lg">
+        <div class="row q-col-gutter-md q-mb-lg" data-tour="panel-kpis">
           <div class="col-12 col-sm-6 col-lg-3" v-for="(kpi, i) in tarjetasResumen" :key="kpi.label">
             <q-card flat class="tarjeta-luz kpi animar" :class="{ 'kpi--alerta': kpi.alerta }" :style="{ animationDelay: `${70 + i * 70}ms` }" :to="{ name: kpi.ruta }">
               <q-card-section>
@@ -674,7 +674,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
           </div>
 
           <div class="col-12 col-lg-7">
-            <q-card flat class="tarjeta-luz full-height animar" style="animation-delay: 640ms">
+            <q-card flat class="tarjeta-luz full-height animar" style="animation-delay: 640ms" data-tour="panel-modulos">
               <q-card-section>
                 <div class="titulo-seccion q-mb-md">Accesos a módulos</div>
                 <div class="row q-col-gutter-sm">

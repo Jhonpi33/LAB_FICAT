@@ -143,7 +143,7 @@ const abrirHistorial = (factura) => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-facturas">
       <EncabezadoPagina
         titulo="Facturación"
         subtitulo="Facturación electrónica · Factus sandbox"

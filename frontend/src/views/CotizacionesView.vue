@@ -151,7 +151,7 @@ const guardarEstado = async () => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-cotizaciones">
       <EncabezadoPagina
         titulo="Cotizaciones"
         subtitulo="Cotizaciones generadas desde las solicitudes"

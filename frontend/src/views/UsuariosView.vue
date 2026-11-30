@@ -145,7 +145,7 @@ const cambiarEstado = async (usuario) => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-usuarios">
       <EncabezadoPagina
         titulo="Usuarios"
         subtitulo="Cuentas del personal del laboratorio"

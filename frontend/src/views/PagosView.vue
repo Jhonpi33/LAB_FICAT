@@ -219,7 +219,7 @@ const enviarEstado = async (pago, estado) => {
 
 <template>
   <q-page class="pagina-pagos">
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-pagos">
       <EncabezadoPagina
         titulo="Pagos"
         subtitulo="Pagos simulados de las cotizaciones aceptadas"

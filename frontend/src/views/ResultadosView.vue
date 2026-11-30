@@ -167,7 +167,7 @@ const avanzarEtapa = async () => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-resultados">
       <EncabezadoPagina
         titulo="Resultados"
         subtitulo="Registro y validación de resultados por parámetro"
