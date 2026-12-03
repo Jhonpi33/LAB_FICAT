@@ -14,7 +14,7 @@ import { useNotificar } from '@/composables/useNotificar'
 import { requerido, esEmail, minimo, maximo, seleccionRequerida } from '@/utils/reglas'
 
 const general = useGeneralStore()
-const { notificarOk, notificarError } = useNotificar()
+const { notificarOk, notificarError, notificarInfo } = useNotificar()
 
 const TIPO_DOC = [
   { label: 'CC - Cédula', value: 'CC' },
@@ -148,6 +148,16 @@ const guardar = async () => {
         : '',
     }
 
+    if (!esEdicion.value) {
+      const coincidencias = await get(`/clientes?q=${encodeURIComponent(datos.numero_documento)}`)
+      const existente = coincidencias.find(cliente => cliente.numero_documento === datos.numero_documento)
+      if (existente) {
+        abrirEdicion(existente)
+        notificarInfo(`${existente.nombre} ya está registrado con ese documento. Abrimos sus datos para que puedas actualizarlos.`)
+        return
+      }
+    }
+
     const respuesta = esEdicion.value
       ? await put(`/clientes/${clienteEditando.value._id}`, datos)
       : await post('/clientes', datos)
@@ -168,7 +178,7 @@ const guardar = async () => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-clientes">
       <EncabezadoPagina
         titulo="Clientes"
         subtitulo="Personas y organizaciones que solicitan análisis"
@@ -353,5 +363,57 @@ const guardar = async () => {
 
 .fila-dialogo--rol-unico .campo-dialogo {
   flex-basis: 100%;
+}
+
+@media (max-width: 768px) {
+  :deep(.q-table) {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  :deep(.q-table) {
+    font-size: 12px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 6px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  :deep(.q-table) {
+    font-size: 11.5px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 5px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 300px) {
+  :deep(.q-table) {
+    font-size: 11px;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 </style>

@@ -42,7 +42,12 @@ async function crear(data) {
       programa: data.tipo_cliente === 'interno' && data.rol === 'instructor' ? String(data.programa || '').trim() : ''
     });
   } catch (error) {
-    if (error.code === 11000) throw httpError(409, 'Ya existe un cliente con ese número de documento.');
+    if (error.code === 11000) {
+      const campo = Object.keys(error.keyPattern || {})[0];
+      throw httpError(409, campo === 'email'
+        ? 'Ya existe un cliente con ese correo electrónico.'
+        : 'Ya existe un cliente con ese número de documento.');
+    }
     throw error;
   }
 }
@@ -71,7 +76,12 @@ async function editar(id, data) {
   try {
     await cliente.save();
   } catch (error) {
-    if (error.code === 11000) throw httpError(409, 'Ya existe un cliente con ese número de documento.');
+    if (error.code === 11000) {
+      const campo = Object.keys(error.keyPattern || {})[0];
+      throw httpError(409, campo === 'email'
+        ? 'Ya existe un cliente con ese correo electrónico.'
+        : 'Ya existe un cliente con ese número de documento.');
+    }
     throw error;
   }
   return cliente;

@@ -141,7 +141,7 @@ const descargarSimulado = () => {
 
 <template>
   <q-page>
-    <div class="contenedor-app">
+    <div class="contenedor-app" data-tour="vista-informes">
       <EncabezadoPagina
         titulo="Informes"
         subtitulo="Informes de resultados por muestra"
@@ -387,6 +387,12 @@ const descargarSimulado = () => {
   text-align: center;
 }
 
+@media (max-width: 768px) {
+  :deep(.q-table) {
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 600px) {
   .informe-resumen {
     grid-template-columns: 1fr;
@@ -398,5 +404,50 @@ const descargarSimulado = () => {
     grid-template-columns: minmax(82px, 0.9fr) minmax(0, 1.3fr) minmax(64px, 0.7fr);
     gap: 8px;
   }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  :deep(.q-table) {
+    font-size: 12px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 6px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  :deep(.q-table) {
+    font-size: 11.5px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 5px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 300px) {
+  :deep(.q-table) {
+    font-size: 11px;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 </style>
+

@@ -360,4 +360,34 @@ onBeforeUnmount(() => {
   transform-box: view-box;
   transform-origin: 288px 258px;
 }
+
+@media (max-width: 768px) {
+  .consulta-arte {
+    max-width: 340px;
+  }
+}
+
+@media (max-width: 600px) {
+  .consulta-arte {
+    max-width: 320px;
+  }
+}
+
+@media (max-width: 480px) {
+  .consulta-arte {
+    max-width: 300px;
+  }
+}
+
+@media (max-width: 360px) {
+  .consulta-arte {
+    max-width: 260px;
+  }
+}
+
+@media (max-width: 300px) {
+  .consulta-arte {
+    max-width: 100%;
+  }
+}
 </style>

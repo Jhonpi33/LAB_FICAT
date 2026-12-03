@@ -551,7 +551,7 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .consulta-hero {
     grid-template-columns: 1fr;
     gap: 4px;
@@ -577,10 +577,50 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 599px) {
+@media (max-width: 600px) {
   .consulta-hero__boton {
     flex: 1 1 100%;
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .consulta-hero__titulo {
+    font-size: clamp(1.8rem, 7vw, 2.4rem);
+    max-width: none;
+  }
+
+  .consulta-hero__arte {
+    max-width: 210px;
+  }
+
+  .carga-muestra {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .consulta-hero__titulo {
+    font-size: clamp(1.6rem, 7.5vw, 2rem);
+  }
+
+  .consulta-hero__arte {
+    max-width: 180px;
+  }
+}
+
+@media (max-width: 300px) {
+  :global(body) {
+    min-width: 0;
+  }
+
+  .consulta-hero__titulo {
+    font-size: 1.55rem;
+    max-width: none;
+  }
+
+  .consulta-hero__arte {
+    max-width: 150px;
   }
 }
 
