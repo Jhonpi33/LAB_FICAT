@@ -158,6 +158,16 @@ const guardar = async () => {
       }
     }
 
+    if (!esEdicion.value) {
+      const coincidencias = await get(`/clientes?q=${encodeURIComponent(datos.numero_documento)}`)
+      const existente = coincidencias.find(cliente => cliente.numero_documento === datos.numero_documento)
+      if (existente) {
+        abrirEdicion(existente)
+        notificarInfo(`${existente.nombre} ya está registrado con ese documento. Abrimos sus datos para que puedas actualizarlos.`)
+        return
+      }
+    }
+
     const respuesta = esEdicion.value
       ? await put(`/clientes/${clienteEditando.value._id}`, datos)
       : await post('/clientes', datos)

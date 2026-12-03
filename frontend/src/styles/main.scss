@@ -580,3 +580,35 @@ html {
     padding: 17px;
   }
 }
+
+// =============================================================================
+// 16. RECORRIDO GUIADO DEL ASISTENTE
+// =============================================================================
+// Clase global porque se aplica a elementos que viven fuera del componente
+// TourGuiado (menú superior, tarjetas de cada vista, etc.). El oscurecido lo
+// hace el fondo del overlay; aquí solo dibujamos el aro verde del resaltado.
+// Al hacer scroll automático durante el tour, la cabecera fija no debe tapar
+// el elemento que se está explicando.
+[data-tour] {
+  scroll-margin-top: 136px;
+}
+
+.asistente-resaltado {
+  position: relative !important;
+  z-index: 4500 !important;
+  border-radius: 12px;
+  // La primera sombra dibuja el aro verde; la segunda oscurece todo lo demás.
+  // Al salir de la propia caja resaltada, el elemento nunca queda tapado por
+  // el oscurecido (evita el problema de los stacking contexts del header).
+  box-shadow:
+    0 0 0 4px #2e7d32,
+    0 0 0 9999px rgba(9, 30, 16, 0.55),
+    0 12px 30px rgba(9, 30, 16, 0.24) !important;
+  transition: box-shadow 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asistente-resaltado {
+    transition: none;
+  }
+}
