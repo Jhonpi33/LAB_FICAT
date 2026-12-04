@@ -1,4 +1,5 @@
 <script setup>
+import PoliticasSena from '@/components/PoliticasSena.vue'
 /**
  * /views/LoginView.vue
  * Pantalla de inicio de sesión. Es la RAÍZ de la aplicación ("/").
@@ -19,7 +20,7 @@ import { useGeneralStore } from '@/store/General'
 import { useNotificar } from '@/composables/useNotificar'
 import { requerido, esEmail } from '@/utils/reglas'
 import { mostrarSalpicadura } from '@/splash/controlador'
-import logoSena from '@/assets/logo-sena.svg'
+import logoSena from '@/assets/logo-labficat.png'
 
 const mostrarDemo = import.meta.env.DEV
 const router = useRouter()
@@ -119,7 +120,7 @@ const iniciarSesion = async () => {
     <aside class="lado-marca">
       <div class="contenido-marca">
         <div class="marca">
-          <img :src="logoSena" alt="Logo SENA" class="logo-sena" width="56" height="56" />
+          <img :src="logoSena" alt="Logo LABFICAT" class="logo-sena" width="56" height="56" />
           <div class="marca-texto">
             <div class="nombre-marca">
               <span>LAB</span><span class="nombre-marca--acento">FICAT</span>
@@ -166,7 +167,7 @@ const iniciarSesion = async () => {
     <main class="lado-formulario">
       <!-- Marca compacta: solo aparece en pantallas pequeñas -->
       <div class="marca-movil">
-        <img :src="logoSena" alt="Logo SENA" class="logo-sena-movil" width="34" height="34" />
+        <img :src="logoSena" alt="Logo LABFICAT" class="logo-sena-movil" width="34" height="34" />
         <span class="nombre-marca-movil">LAB<span class="nombre-marca--acento">FICAT</span></span>
       </div>
 
@@ -189,8 +190,8 @@ const iniciarSesion = async () => {
       </div>
 
       <div class="columna-login">
-        <q-card flat class="tarjeta-login">
-          <q-card-section class="q-pb-none">
+        <q-card v-aparecer flat class="tarjeta-login superficie-bandeja">
+          <q-card-section class="barra-bandeja cabecera-login">
             <div class="text-h5 text-weight-bold">Iniciar sesión</div>
             <p class="texto-suave text-body2">
               Ingresa con tu cuenta para gestionar el laboratorio.
@@ -242,7 +243,7 @@ const iniciarSesion = async () => {
                 no-caps
                 type="submit"
                 color="primary"
-                class="full-width boton-entrar"
+                class="full-width boton-entrar accion-bandeja"
                 label="Entrar"
                 :loading="enviando"
               />
@@ -288,6 +289,7 @@ const iniciarSesion = async () => {
       </div>
     </main>
   </div>
+  <PoliticasSena />
 </template>
 
 <style scoped lang="scss">
@@ -611,27 +613,10 @@ $verde-suave: #c8e6c9;
   overflow-y: auto;
 }
 
-// Tarjeta con efecto vidrio (glassmorphism): translúcida y con desenfoque
-// del fondo detrás de ella.
-.tarjeta-login {
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 14px 44px rgba(27, 94, 32, 0.18);
-  animation: aparecer 0.5s ease;
-}
-
-@keyframes aparecer {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.tarjeta-login { overflow: hidden; }
+.cabecera-login {
+  padding: 20px;
+  .texto-suave { margin: 4px 0 0; color: #fff; }
 }
 
 .boton-entrar {

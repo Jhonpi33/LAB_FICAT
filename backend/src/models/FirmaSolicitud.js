@@ -6,6 +6,7 @@ const campos = {
   correo: String,
   formulario: mongoose.Schema.Types.Mixed,
   borrador: Buffer,
+  receptorFirmo: Boolean,
   token: { type: String, index: true, select: false },
   vence: Date,
   enviada: Date,

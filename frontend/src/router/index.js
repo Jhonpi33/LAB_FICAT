@@ -14,6 +14,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { Notify } from 'quasar'
 
 import { useAuthStore } from '@/store/Auth'
+import { get } from '@/services/api.service'
 
 // CODE SPLITTING: cada vista se carga bajo demanda (import dinámico). Así el
 // bundle principal queda liviano y solo se descarga la vista que se visita.
@@ -97,7 +98,7 @@ const routes = [
         path: 'parametros',
         name: 'parametros',
         component: ParametrosView,
-        meta: { titulo: 'Parámetros', requiereAuth: true, requiereStaff: true },
+        meta: { titulo: 'Parámetros', requiereAuth: true, requiereAdmin: true },
       },
       {
         path: 'cotizaciones',
@@ -172,8 +173,12 @@ export const router = createRouter({
 /**
  * PROTECCIÓN DE RUTAS (guard global).
  */
-function protegerRutas(to) {
+async function protegerRutas(to) {
   const auth = useAuthStore()
+  if (to.meta.requiereAuth && auth.estaAutenticado) {
+    try { auth.usuario = await get('/auth/me') }
+    catch { auth.cerrarSesion(); return { name: 'login' } }
+  }
 
   // 1. Ruta privada sin sesión.
   if (to.meta.requiereAuth && !auth.estaAutenticado) {

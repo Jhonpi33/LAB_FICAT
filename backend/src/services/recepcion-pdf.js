@@ -104,12 +104,12 @@ export async function generarRecepcion(cliente, formulario) {
   return Buffer.from(await pdf.save());
 }
 
-export async function incorporarFirma(borrador, imagen) {
+export async function incorporarFirma(borrador, imagen, receptor = false) {
   const pdf = await PDFDocument.load(borrador);
   const page = pdf.getPage(0);
   const firma = await pdf.embedPng(imagen);
-  const { x, y, height } = rectangulo(page, 282, 900, 880, 934);
-  const size = firma.scaleToFit(150, height - 4);
+  const { x, y, width, height } = rectangulo(page, receptor ? 1110 : 282, 900, receptor ? 1350 : 880, 934);
+  const size = firma.scaleToFit(Math.min(width - 4, 150), height - 4);
   page.drawImage(firma, { x, y: y + (height - size.height) / 2, ...size });
   return Buffer.from(await pdf.save());
 }

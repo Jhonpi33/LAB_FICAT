@@ -32,6 +32,7 @@ const originsPermitidos = config.FRONTEND_URL.split(',').map((origin) => origin.
 app.use(cors({ origin: originsPermitidos, credentials: true }));
 app.use('/api/firmas', express.json({ limit: '1500kb' }));
 app.use('/api/ofertas', express.json({ limit: '1500kb' }));
+app.use('/api/formatos/oferta', express.json({ limit: '3mb' }));
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {

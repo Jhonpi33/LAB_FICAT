@@ -13,6 +13,7 @@ const pagoSchema = new mongoose.Schema(
       ref: 'Solicitud',
       required: [true, 'La solicitud es obligatoria']
     },
+    cotizacion_activa: { type: mongoose.Schema.Types.ObjectId, unique: true, sparse: true },
     referencia: { type: String, required: true, unique: true },
     monto: { type: Number, required: true, min: 0 },
     metodo: { type: String, default: 'simulado' },

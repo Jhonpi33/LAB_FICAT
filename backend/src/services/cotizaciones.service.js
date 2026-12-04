@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Oferta from '../models/Oferta.js';
 import Cotizacion from '../models/Cotizacion.js';
 import Solicitud from '../models/Solicitud.js';
 import ParametroAnalisis from '../models/ParametroAnalisis.js';
@@ -15,7 +16,7 @@ function conRelaciones(cotizacion) {
   return Cotizacion.populate(cotizacion, [
     {
       path: 'solicitud_id',
-      select: 'descripcion estado tipo_cliente',
+      select: 'descripcion estado tipo_cliente requiere_pago',
       populate: { path: 'cliente_id', select: 'nombre numero_documento' }
     },
     { path: 'items.parametro_id', select: 'nombre unidad' }
@@ -33,14 +34,16 @@ async function listar({ q, estado }) {
     filtro.numero = Number.isNaN(numero) ? -1 : numero;
   }
 
-  return Cotizacion.find(filtro)
+  const lista = await Cotizacion.find(filtro)
     .populate({
       path: 'solicitud_id',
-      select: 'descripcion estado tipo_cliente',
+      select: 'descripcion estado tipo_cliente requiere_pago',
       populate: { path: 'cliente_id', select: 'nombre numero_documento' }
     })
     .populate('items.parametro_id', 'nombre unidad')
-    .sort({ fecha_creacion: -1 });
+    .sort({ fecha_creacion: -1 }).lean();
+  const vinculadas = new Set((await Oferta.distinct('cotizacion', { cotizacion: { $in: lista.map(c => c._id) } })).map(String));
+  return lista.map(c => ({ ...c, tieneOferta: vinculadas.has(String(c._id)) }));
 }
 
 /**
@@ -53,6 +56,8 @@ async function crear({ solicitud_id, items }) {
 
   const solicitud = await Solicitud.findOne({ _id: solicitud_id, eliminado: false });
   if (!solicitud) throw httpError(404, 'Solicitud no encontrada');
+  if (solicitud.estado !== 'pendiente' || await Cotizacion.exists({ solicitud_id, eliminado: false }))
+    throw httpError(409, 'Solo puedes cotizar una solicitud pendiente sin cotización.');
 
   if (!Array.isArray(items) || items.length === 0) {
     throw httpError(400, 'Debe incluir al menos un parámetro');
@@ -104,13 +109,16 @@ async function cambiarEstado(id, estado) {
   const cotizacion = await Cotizacion.findOne({ _id: id, eliminado: false });
   if (!cotizacion) throw httpError(404, 'Cotización no encontrada');
 
+  if (await Oferta.exists({ cotizacion: id }))
+    throw httpError(409, 'Usa la oferta vinculada para registrar el envío y la aceptación firmada.');
   cotizacion.estado = estado;
   if (estado === 'enviada') cotizacion.enviada_por_correo = true;
 
   await cotizacion.save();
 
-  if (estado === 'aceptada') {
-    await Solicitud.updateOne({ _id: cotizacion.solicitud_id }, { $set: { estado: 'aceptada' } });
+  if (['aceptada', 'rechazada'].includes(estado)) {
+    await Solicitud.updateOne({ _id: cotizacion.solicitud_id, estado: { $ne: 'pagada' }, eliminado: false },
+      { $set: { estado } });
   }
 
   return conRelaciones(cotizacion);

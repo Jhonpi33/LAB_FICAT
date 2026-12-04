@@ -37,4 +37,13 @@ async function cambiarEstado(req, res, next) {
   }
 }
 
-export { listar, crear, editar, cambiarEstado };
+async function eliminar(req, res, next) {
+  try {
+    await service.eliminar(req.params.id, req.usuario);
+    return ok(res, null, 'Solicitud eliminada correctamente');
+  } catch (err) {
+    next(err);
+  }
+}
+
+export { listar, crear, editar, cambiarEstado, eliminar };

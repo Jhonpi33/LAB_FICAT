@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
 /**
  * /views/NotificacionesView.vue
  * Bandeja de correo SIMULADO (RF-111/112, RNF-019). Muestra las notificaciones
@@ -12,6 +14,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, post, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
@@ -224,7 +227,7 @@ const enviarEstado = async (notificacion, body) => {
         icono="mail"
       >
         <template #acciones>
-          <q-btn unelevated no-caps class="btn-nueva" @click="abrirCreacion">
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps class="btn-nueva" @click="abrirCreacion">
             <span class="btn-nueva__icono"><q-icon name="add" size="20px" /></span>
             <span class="btn-nueva__texto">Nueva notificación</span>
           </q-btn>
@@ -238,7 +241,7 @@ const enviarEstado = async (notificacion, body) => {
       </q-banner>
 
       <!-- Bandeja -->
-      <div class="bandeja">
+      <div v-aparecer="45" class="bandeja">
         <!-- Buscador + pestañas -->
         <div class="bandeja__barra">
           <q-input
@@ -329,22 +332,16 @@ const enviarEstado = async (notificacion, body) => {
               </div>
 
               <!-- 5. Acciones: botones con tooltip, visibles al pasar el mouse -->
-              <div class="fila__acciones">
+              <div v-if="n.estado === 'pendiente' || (n.estado === 'fallida' && n.intentos < 3)" class="fila__acciones">
                 <template v-if="n.estado === 'pendiente'">
-                  <q-btn flat dense round size="sm" icon="check" color="positive" class="action-secondary" @click="simularEnvio(n)">
-                    <q-tooltip>Enviar ahora</q-tooltip>
-                  </q-btn>
-                  <q-btn flat dense round size="sm" icon="close" color="negative" class="action-secondary" @click="simularFallo(n)">
-                    <q-tooltip>Cancelar</q-tooltip>
-                  </q-btn>
+                  <AccionesRegistro compacto
+                    :principal="{ id: 'enviar', icono: 'send', label: 'Enviar ahora' }"
+                    :opciones="[{ id: 'cancelar', icono: 'cancel', label: 'Cancelar', peligro: true }]"
+                    @accion="(accion) => accion === 'enviar' ? simularEnvio(n) : simularFallo(n)" />
                 </template>
-                <q-btn
-                  v-if="n.estado === 'fallida' && n.intentos < 3"
-                  flat dense round size="sm" icon="refresh" color="info" class="action-secondary"
-                  @click="reenviar(n)"
-                >
-                  <q-tooltip>Reenviar (intento {{ n.intentos + 1 }}/3)</q-tooltip>
-                </q-btn>
+                <AccionesRegistro v-else compacto
+                  :principal="{ id: 'reenviar', icono: 'refresh', label: `Reenviar (${n.intentos + 1}/3)` }"
+                  @accion="reenviar(n)" />
               </div>
             </div>
           </template>
@@ -456,7 +453,7 @@ const enviarEstado = async (notificacion, body) => {
             </span>
             <div class="dlg-notif__acciones">
               <q-btn v-close-popup flat no-caps label="Cancelar" class="dlg-notif__cancelar" />
-              <q-btn
+              <q-btn v-if="auth.puedeEditar"
                 unelevated no-caps type="submit" label="Encolar" icon="send"
                 class="dlg-notif__guardar" :loading="guardando"
               />
@@ -920,38 +917,10 @@ const enviarEstado = async (notificacion, body) => {
 // Acciones: aparecen al hover sobre la fecha con un degradado blanco que
 // la "desvanece" detrás de los botones (estilo Gmail).
 .fila__acciones {
-  position: absolute;
-  top: 50%;
-  right: 14px;
-  transform: translateY(-50%);
+  grid-column: 2 / -1;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 6px 8px 6px 34px;
-  border-radius: 12px;
-  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff 34px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-}
-
-.fila:hover .fila__acciones,
-.fila:focus-within .fila__acciones {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: none) {
-  // Sin hover (táctil): las acciones quedan siempre visibles y necesitan
-  // su propia zona a la derecha para no tapar la fecha.
-  .fila {
-    padding-right: 130px;
-  }
-
-  .fila__acciones {
-    opacity: 1;
-    pointer-events: auto;
-  }
+  justify-content: flex-end;
 }
 
 // --- Estado vacío ------------------------------------------------------------

@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
 /**
  * /views/ParametrosView.vue
  * Catálogo de parámetros de análisis (RF-030).
@@ -7,6 +9,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, post, put, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
@@ -125,14 +128,14 @@ const cambiarActivo = async (parametro) => {
 
 <template>
   <q-page>
-    <div class="contenedor-app" data-tour="vista-parametros">
+    <div class="contenedor-app">
       <EncabezadoPagina
         titulo="Parámetros de análisis"
         subtitulo="Catálogo de análisis disponibles"
         icono="tune"
       >
         <template #acciones>
-          <q-btn unelevated no-caps color="primary" icon="add" label="Nuevo parámetro" @click="abrirCreacion" />
+          <q-btn v-if="auth.esAdmin" unelevated no-caps color="primary" icon="add" label="Nuevo parámetro" @click="abrirCreacion" />
         </template>
       </EncabezadoPagina>
 
@@ -145,23 +148,15 @@ const cambiarActivo = async (parametro) => {
       <TablaDatos :filas="parametros" :columnas="columnas" :cargando="cargando" mensaje-vacio="Aún no hay parámetros registrados">
         <template #body-cell-activo="celda">
           <q-td :props="celda" class="text-center">
-            <q-badge :color="celda.row.activo ? 'positive' : 'negative'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
+            <q-badge :color="celda.row.activo ? 'positive' : 'grey-6'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
           </q-td>
         </template>
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <q-btn flat dense round size="sm" icon="edit" color="primary" class="action-secondary" @click="abrirEdicion(celda.row)">
-              <q-tooltip>Editar</q-tooltip>
-            </q-btn>
-            <q-btn
-              flat dense round size="sm" class="action-secondary"
-              :icon="celda.row.activo ? 'toggle_on' : 'toggle_off'"
-              :color="celda.row.activo ? 'positive' : 'negative'"
-              @click="cambiarActivo(celda.row)"
-            >
-              <q-tooltip>{{ celda.row.activo ? 'Desactivar' : 'Activar' }}</q-tooltip>
-            </q-btn>
+            <AccionesRegistro compacto :principal="{ id: 'editar', icono: 'edit', label: 'Editar' }"
+              :opciones="[{ id: 'estado', icono: celda.row.activo ? 'toggle_off' : 'toggle_on', label: celda.row.activo ? 'Desactivar' : 'Activar', peligro: celda.row.activo }]"
+              @accion="$event === 'editar' ? abrirEdicion(celda.row) : cambiarActivo(celda.row)" />
           </q-td>
         </template>
       </TablaDatos>
@@ -210,7 +205,7 @@ const cambiarActivo = async (parametro) => {
 
           <q-card-actions align="right" class="q-px-md q-pb-md">
             <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-            <q-btn
+            <q-btn v-if="auth.esAdmin"
               unelevated no-caps type="submit" color="primary" class="btn-ok"
               :label="esEdicion ? 'Guardar cambios' : 'Registrar parámetro'"
               :loading="guardando"
@@ -240,62 +235,10 @@ const cambiarActivo = async (parametro) => {
     grid-template-columns: 7fr 5fr;
     gap: 16px;
     align-items: start;
-  }
-}
 
-@media (max-width: 768px) {
-  :deep(.q-table) {
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 600px) {
-  .form-dialog__fila {
-    grid-template-columns: 1fr;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 8px 10px;
-  }
-}
-
-@media (max-width: 480px) {
-  :deep(.q-table) {
-    font-size: 12px;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 6px 8px;
-  }
-}
-
-@media (max-width: 360px) {
-  :deep(.q-table) {
-    font-size: 11.5px;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 5px 6px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 300px) {
-  :deep(.q-table) {
-    font-size: 11px;
-    table-layout: fixed;
-    width: 100%;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 4px;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    @media (max-width: 600px) {
+      grid-template-columns: 1fr;
+    }
   }
 }
 </style>

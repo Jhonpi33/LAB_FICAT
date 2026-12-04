@@ -6,7 +6,7 @@
  * proyecto (mismo archivo que usa el menú superior). Se mantiene el nombre del
  * componente para no tocar el resto del chat.
  */
-import logoSena from '@/assets/logo-sena.svg'
+import logoSena from '@/assets/logo-labficat.png'
 
 const props = defineProps({
   tamaño: { type: [Number, String], default: 30 },
@@ -17,7 +17,7 @@ const props = defineProps({
   <img
     :src="logoSena"
     :style="{ width: `${props.tamaño}px`, height: 'auto' }"
-    alt="Logo SENA"
+    alt="Logo LABFICAT"
     class="avatar-asistente"
     draggable="false"
   />

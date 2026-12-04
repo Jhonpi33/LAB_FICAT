@@ -12,6 +12,10 @@ const gmailApi = ['GMAIL_USER', 'GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL
 const gmailSmtp = ['GMAIL_USER', 'GMAIL_APP_PASSWORD'];
 const mime = nodemailer.createTransport({ streamTransport: true, buffer: true });
 
+export function remitenteCorreo() {
+  return proveedor() === 'resend' ? process.env.MAIL_FROM : process.env.GMAIL_USER;
+}
+
 export function comprobarCorreo() {
   const configuraciones = { 'gmail-api': gmailApi, 'gmail-smtp': gmailSmtp, resend: ['RESEND_API_KEY', 'MAIL_FROM'] };
   const requeridas = Object.hasOwn(configuraciones, proveedor()) ? configuraciones[proveedor()] : null;

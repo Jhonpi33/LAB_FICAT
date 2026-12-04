@@ -42,7 +42,7 @@ async function buscarMuestra(codigo) {
   const buscado = String(codigo).trim().toUpperCase();
 
   let muestra = await Muestra.findOne({ codigo: buscado, eliminado: false });
-  if (!muestra) muestra = await Muestra.findOne({ codigo_seguimiento: buscado, eliminado: false });
+  if (!muestra) muestra = await Muestra.findOne({ codigo_seguimiento: buscado.toLowerCase(), eliminado: false });
 
   if (!muestra) {
     throw httpError(404, 'No encontramos una muestra con ese código. Revisa los datos e inténtalo de nuevo.');
@@ -69,6 +69,9 @@ async function consultarMuestra(codigo) {
     Informe.findOne({ muestra_id: muestra._id, eliminado: false, estado: { $in: ['disponible', 'enviado'] } }),
     Factura.findOne({ solicitud_id: muestra.solicitud_id, eliminado: false, estado: { $in: ['generada', 'enviada'] } })
   ]);
+  const accesoInforme = informe && esCodigoPrivado(codigo)
+    ? await Encuesta.exists({ muestra_id: muestra._id, estado: 'respondida', eliminado: false })
+    : null;
 
   return {
     code: muestra.codigo,
@@ -89,8 +92,23 @@ async function consultarMuestra(codigo) {
     })),
     resultStatus: muestra.estado === 'resultados_validados' ? 'Validado' : 'Pendiente',
     informeDisponible: Boolean(informe),
+    informeDescargable: Boolean(accesoInforme),
     invoiceStatus: factura ? 'Generada' : 'Pendiente'
   };
+}
+
+const esCodigoPrivado = codigo => /^[a-f0-9]{32}$/i.test(codigo);
+
+async function descargarInforme(codigo) {
+  if (!esCodigoPrivado(codigo)) throw httpError(404, 'Abre el enlace privado que recibiste por correo.');
+  const muestra = await buscarMuestra(codigo);
+  const informe = await Informe.findOne({
+    muestra_id: muestra._id, eliminado: false, estado: { $in: ['disponible', 'enviado'] }, pdf: { $ne: null },
+  }).sort({ version: -1 }).select('+pdf');
+  if (!informe?.pdf) throw httpError(404, 'El informe todavía no está disponible.');
+  if (!await Encuesta.exists({ muestra_id: muestra._id, estado: 'respondida', eliminado: false }))
+    throw httpError(403, 'Completa la encuesta para descargar el informe.');
+  return informe.pdf;
 }
 
 /** Respuesta del cliente a una incidencia (RF-069/070). */
@@ -133,4 +151,4 @@ async function registrarEncuesta({ codigo, calificacion, comentario }) {
   return { ok: true };
 }
 
-export { consultarMuestra, responderIncidencia, registrarEncuesta };
+export { consultarMuestra, responderIncidencia, registrarEncuesta, descargarInforme };

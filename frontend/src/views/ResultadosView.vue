@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
 /**
  * /views/ResultadosView.vue
  * Resultados por parámetro (RF-052/053/054/055/056): maestro-detalle.
@@ -6,8 +8,10 @@
  * con registro de resultado, validación, devolución y avance de etapa.
  */
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, put, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
@@ -18,6 +22,8 @@ import { requerido } from '@/utils/reglas'
 const general = useGeneralStore()
 const { notificarOk, notificarError } = useNotificar()
 const { confirmar } = useConfirmar()
+const route = useRoute()
+const router = useRouter()
 
 const ETAPAS = ['ingresada', 'en_proceso', 'en_analisis', 'resultados_validados']
 const ETAPA_LABEL = { ingresada: 'Ingresada', en_proceso: 'En proceso', en_analisis: 'En análisis', resultados_validados: 'Resultados validados' }
@@ -32,17 +38,22 @@ const cargando = ref(false)
 const cargandoAnalisis = ref(false)
 
 const muestrasFiltradas = computed(() => {
-  const q = busqueda.value.trim().toLowerCase()
+  const q = (busqueda.value || '').trim().toLowerCase()
   if (!q) return muestras.value
   return muestras.value.filter((m) => [m.codigo, m.nombre_muestra, m.cliente_id?.nombre].some((v) => String(v || '').toLowerCase().includes(q)))
 })
 
 const indiceEtapa = computed(() => {
   const idx = ETAPAS.indexOf(muestraSeleccionada.value?.estado)
-  return idx >= 0 ? idx : 0
+  return idx
 })
-const etapaSiguiente = computed(() => ETAPAS[indiceEtapa.value + 1] || null)
+const etapaSiguiente = computed(() => {
+  if (indiceEtapa.value < 0 || muestraSeleccionada.value?.estado_recepcion !== 'aceptada') return null
+  return ETAPAS[indiceEtapa.value + 1] || null
+})
 const hayEtapaSiguiente = computed(() => Boolean(etapaSiguiente.value))
+const puedeAvanzar = computed(() => etapaSiguiente.value !== 'resultados_validados'
+  || (!cargandoAnalisis.value && analisis.value.length > 0 && analisis.value.every(item => item.estado === 'validado')))
 
 const cargar = async () => {
   cargando.value = true
@@ -73,7 +84,11 @@ const seleccionar = async (muestra) => {
   await cargarAnalisis()
 }
 
-onMounted(cargar)
+onMounted(async () => {
+  await cargar()
+  const muestra = muestras.value.find(item => item._id === route.query.muestra)
+  if (muestra) await seleccionar(muestra)
+})
 
 // --- Registro de resultado ---------------------------------------------------
 const dialogoResultado = ref(false)
@@ -145,6 +160,7 @@ const enviarEstado = async (item, body) => {
 // --- Avance de etapa ----------------------------------------------------------
 const avanzarEtapa = async () => {
   const siguiente = etapaSiguiente.value
+  if (!siguiente || !puedeAvanzar.value) return
   const aceptado = await confirmar({
     titulo: 'Avanzar etapa',
     mensaje: `La muestra pasará a la etapa "${ETAPA_LABEL[siguiente]}". ${siguiente === 'resultados_validados' ? 'Deben estar TODOS los análisis validados.' : ''}`,
@@ -177,8 +193,8 @@ const avanzarEtapa = async () => {
       <div class="row q-col-gutter-md">
         <!-- Lista de muestras -->
         <div class="col-12 col-md-4">
-          <q-card flat class="tarjeta">
-            <q-card-section class="q-pb-none">
+          <q-card v-aparecer="45" flat class="tarjeta superficie-bandeja">
+            <q-card-section class="barra-bandeja">
               <q-input v-model="busqueda" dense outlined clearable debounce="300" placeholder="Buscar muestra...">
                 <template #prepend><q-icon name="search" /></template>
               </q-input>
@@ -218,7 +234,7 @@ const avanzarEtapa = async () => {
         <!-- Detalle -->
         <div class="col-12 col-md-8">
           <template v-if="muestraSeleccionada">
-            <q-card flat class="tarjeta q-mb-md">
+            <q-card v-aparecer="45" flat class="tarjeta superficie-bandeja q-mb-md">
               <q-card-section class="row items-center no-wrap">
                 <div>
                   <div class="row items-center q-gutter-x-sm">
@@ -232,18 +248,22 @@ const avanzarEtapa = async () => {
                 </div>
                 <q-space />
                 <q-btn
-                  v-if="hayEtapaSiguiente"
+                  v-if="auth.puedeEditar && (hayEtapaSiguiente)"
                   unelevated
                   no-caps
                   color="primary"
                   icon="arrow_forward"
+                  :disable="!puedeAvanzar"
                   :label="`Pasar a ${ETAPA_LABEL[etapaSiguiente]}`"
                   @click="avanzarEtapa"
                 />
+                <q-btn v-else-if="auth.puedeEditar && muestraSeleccionada.estado === 'resultados_validados'"
+                  unelevated no-caps color="primary" icon="description" label="Generar informe"
+                  @click="router.push({ name: 'informes', query: { muestra: muestraSeleccionada._id } })" />
               </q-card-section>
             </q-card>
 
-            <q-card flat class="tarjeta">
+            <q-card v-aparecer="45" flat class="tarjeta superficie-bandeja">
               <q-card-section class="row items-center no-wrap q-pb-none">
                 <div class="text-subtitle2 text-weight-bold">
                   Análisis por parámetro
@@ -275,15 +295,13 @@ const avanzarEtapa = async () => {
 
                     <q-item-section side>
                       <template v-if="item.estado === 'en_curso'">
-                        <q-btn unelevated no-caps dense color="primary" icon="edit_note" label="Resultado" @click="abrirResultado(item)" />
+                        <AccionesRegistro compacto :principal="{ id: 'resultado', icono: 'edit_note', label: 'Registrar resultado' }" @accion="abrirResultado(item)" />
                       </template>
                       <template v-else-if="item.estado === 'completado'">
-                        <q-btn flat dense round size="sm" icon="check" color="positive" class="action-secondary" @click="validar(item)">
-                          <q-tooltip>Validar</q-tooltip>
-                        </q-btn>
-                        <q-btn flat dense round size="sm" icon="replay" color="negative" class="action-secondary" @click="abrirDevolver(item)">
-                          <q-tooltip>Devolver</q-tooltip>
-                        </q-btn>
+                        <AccionesRegistro compacto
+                          :principal="{ id: 'validar', icono: 'check_circle', label: 'Validar resultado' }"
+                          :opciones="[{ id: 'devolver', icono: 'replay', label: 'Devolver a análisis', peligro: true }]"
+                          @accion="(accion) => accion === 'validar' ? validar(item) : abrirDevolver(item)" />
                       </template>
                       <q-icon v-else name="verified" color="positive" size="20px" />
                     </q-item-section>
@@ -300,7 +318,7 @@ const avanzarEtapa = async () => {
             </q-card>
           </template>
 
-          <q-card v-else flat class="tarjeta">
+          <q-card v-else v-aparecer="65" flat class="tarjeta superficie-bandeja">
             <q-card-section class="empty-state q-pa-xl">
               <q-icon name="fact_check" size="64px" color="grey-4" />
               <div class="empty-title q-mt-sm">Selecciona una muestra para gestionar sus resultados</div>
@@ -338,7 +356,7 @@ const avanzarEtapa = async () => {
 
         <q-card-actions align="right" class="q-px-md q-pb-md">
           <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-          <q-btn unelevated no-caps color="primary" label="Guardar resultado" :loading="guardando" @click="guardarResultado" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" label="Guardar resultado" :loading="guardando" @click="guardarResultado" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -366,7 +384,7 @@ const avanzarEtapa = async () => {
 
         <q-card-actions align="right" class="q-px-md q-pb-md">
           <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-          <q-btn unelevated no-caps color="negative" label="Devolver a análisis" :disable="!motivo.trim()" @click="confirmarDevolver" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="negative" label="Devolver a análisis" :disable="!motivo.trim()" @click="confirmarDevolver" />
         </q-card-actions>
       </q-card>
     </q-dialog>

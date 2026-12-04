@@ -13,6 +13,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
+import PanelEncargado from '@/components/PanelEncargado.vue'
 import ActivityHeatmap from '@/components/ActivityHeatmap.vue'
 import ActivitySkyline from '@/components/ActivitySkyline.vue'
 import { get } from '@/services/api.service'
@@ -96,7 +97,7 @@ const accesos = [
   { name: 'pagos', titulo: 'Pagos', descripcion: 'Pagos registrados', icono: 'payments', soloStaff: true },
   { name: 'facturas', titulo: 'Facturación', descripcion: 'Facturación electrónica · Factus', icono: 'receipt', soloStaff: true },
   { name: 'muestras', titulo: 'Muestras', descripcion: 'Recepción e inventario', icono: 'science', soloStaff: true },
-  { name: 'parametros', titulo: 'Parámetros', descripcion: 'Catálogo de análisis', icono: 'tune', soloStaff: true },
+  { name: 'parametros', titulo: 'Parámetros', descripcion: 'Catálogo de análisis', icono: 'tune', soloAdmin: true },
   { name: 'resultados', titulo: 'Resultados', descripcion: 'Análisis y validación', icono: 'fact_check', soloStaff: true },
   { name: 'informes', titulo: 'Informes', descripcion: 'Informes de resultados', icono: 'description', soloStaff: true },
   { name: 'disposiciones', titulo: 'Disposición', descripcion: 'Devolución o desecho de muestras', icono: 'archive', soloStaff: true },
@@ -109,6 +110,37 @@ const accesos = [
 const accesosVisibles = computed(() =>
   accesos.filter((a) => (!a.soloAdmin || auth.esAdmin) && (!a.soloStaff || auth.esStaff)),
 )
+const selectorAccesosAbierto = ref(false)
+const accesosElegidos = ref([])
+const claveAccesos = computed(() => `labficat-accesos-${auth.usuario?.id || auth.usuario?._id || auth.usuario?.email || 'invitado'}`)
+const accesosPredeterminados = computed(() =>
+  auth.esStaff ? ['solicitudes', 'muestras', 'resultados'] : ['seguimiento'],
+)
+const accesosRapidos = computed(() =>
+  accesosVisibles.value.filter((acceso) => accesosElegidos.value.includes(acceso.name)),
+)
+
+function cargarAccesos() {
+  try {
+    const guardados = JSON.parse(localStorage.getItem(claveAccesos.value))
+    accesosElegidos.value = Array.isArray(guardados)
+      ? guardados.filter((name) => accesosVisibles.value.some((acceso) => acceso.name === name))
+      : accesosPredeterminados.value
+  } catch {
+    accesosElegidos.value = accesosPredeterminados.value
+  }
+}
+
+function alternarAcceso(name) {
+  accesosElegidos.value = accesosElegidos.value.includes(name)
+    ? accesosElegidos.value.filter((elegido) => elegido !== name)
+    : [...accesosElegidos.value, name]
+  try {
+    localStorage.setItem(claveAccesos.value, JSON.stringify(accesosElegidos.value))
+  } catch {
+    // La selección sigue funcionando durante esta sesión si el almacenamiento está bloqueado.
+  }
+}
 
 // --- Datos en vivo ----------------------------------------------------------------
 const clientes = ref([])
@@ -129,12 +161,12 @@ const cargar = async (silencioso = false) => {
   error.value = null
   try {
     const [listaClientes, listaSolicitudes, listaMuestras, listaIncidencias, listaPagos, listaFacturas] = await Promise.all([
-      get('/clientes'),
+      auth.esAdmin ? get('/clientes') : Promise.resolve([]),
       get('/solicitudes'),
       get('/muestras'),
       get('/incidencias'),
-      get('/pagos'),
-      get('/facturas'),
+      auth.esAdmin ? get('/pagos') : Promise.resolve([]),
+      auth.esAdmin ? get('/facturas') : Promise.resolve([]),
     ])
     clientes.value = listaClientes
     solicitudes.value = listaSolicitudes
@@ -169,6 +201,7 @@ let timerReloj = null
 let timerRefresco = null
 
 onMounted(() => {
+  cargarAccesos()
   cargar()
   timerReloj = setInterval(() => {
     if (general.ultimaSincronizacion) {
@@ -224,6 +257,7 @@ const tarjetasResumen = computed(() => {
 
   return [
     {
+      soloAdmin: true,
       label: 'Ingresos',
       valor: ingresosTotales,
       esPeso: true,
@@ -257,7 +291,7 @@ const tarjetasResumen = computed(() => {
       ruta: 'incidencias',
       alerta: incidenciasActivas.value.length > 0,
     },
-  ]
+  ].filter(tarjeta => !tarjeta.soloAdmin || auth.esAdmin)
 })
 
 const valorKpi = (kpi, i) => {
@@ -407,18 +441,18 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 
 <template>
   <q-page class="pagina-panel">
-    <div class="contenedor-app" data-tour="vista-panel">
+    <div class="contenedor-app">
       <!-- Encabezado -->
-      <header class="animar q-mb-lg">
+      <header v-aparecer class="q-mb-lg">
         <div class="row items-center justify-between q-col-gutter-md">
           <div>
-            <div class="kicker">Panel de control</div>
+            <div class="kicker">{{ auth.rol === 'encargado' ? 'Mi espacio de trabajo' : 'Panel de control' }}</div>
             <div class="row items-center q-gutter-x-sm">
               <h1 class="titulo-vista style-text q-my-sm titulo-panel">Hola, {{ auth.nombreUsuario }}</h1>
               <span v-if="etiquetaRol" class="chip-rol">{{ etiquetaRol }}</span>
             </div>
-            <p class="subtitulo q-mb-none">
-              Resumen del laboratorio · comparado con los 30 días anteriores
+            <p class="etiqueta-bandeja q-mb-none">
+              {{ auth.rol === 'encargado' ? 'Consulta los pendientes y continúa con la operación del laboratorio.' : 'Resumen del laboratorio · comparado con los 30 días anteriores' }}
             </p>
             <p v-if="auth.esStaff" class="linea-viva text-caption q-mt-sm q-mb-none">
               <span class="vivo__punto" aria-hidden="true" />
@@ -428,7 +462,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 
           <div v-if="auth.esStaff" class="row items-center q-gutter-sm">
             <!-- Selector de período -->
-            <div class="segmento" role="tablist" aria-label="Período">
+            <div v-if="auth.esAdmin" class="segmento" role="tablist" aria-label="Período">
               <button
                 v-for="p in PERIODOS"
                 :key="p.label"
@@ -446,6 +480,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
               no-caps
               color="primary"
               icon="refresh"
+              class="accion-bandeja"
               label="Actualizar"
               :loading="cargando"
               @click="cargar()"
@@ -461,11 +496,12 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
         <template #action><q-btn flat dense no-caps label="Reintentar" @click="cargar()" /></template>
       </q-banner>
 
+      <PanelEncargado v-if="auth.rol === 'encargado'" :muestras="muestras" :incidencias="incidencias" :cargando="cargando" :error="Boolean(error)" />
       <!-- KPIs -->
-      <template v-if="auth.esStaff">
-        <div class="row q-col-gutter-md q-mb-lg" data-tour="panel-kpis">
+      <template v-if="auth.esAdmin">
+        <div class="row q-col-gutter-md q-mb-lg">
           <div class="col-12 col-sm-6 col-lg-3" v-for="(kpi, i) in tarjetasResumen" :key="kpi.label">
-            <q-card flat class="tarjeta-luz kpi animar" :class="{ 'kpi--alerta': kpi.alerta }" :style="{ animationDelay: `${70 + i * 70}ms` }" :to="{ name: kpi.ruta }">
+            <q-card flat v-aparecer="30 + i * 35" class="tarjeta-luz kpi" :class="{ 'kpi--alerta': kpi.alerta }" :to="{ name: kpi.ruta }">
               <q-card-section>
                 <div class="row items-center justify-between no-wrap q-mb-md">
                   <span class="kpi__icono"><q-icon :name="kpi.icono" size="20px" /></span>
@@ -487,8 +523,8 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
         <!-- Gráficas principales -->
         <div class="row q-col-gutter-md q-mb-lg">
           <!-- Ingresos (área) -->
-          <div class="col-12 col-lg-7">
-            <q-card flat class="tarjeta-luz full-height animar" style="animation-delay: 340ms">
+          <div v-if="auth.esAdmin" class="col-12 col-lg-7">
+            <q-card flat v-aparecer="100" class="tarjeta-luz full-height">
               <q-card-section>
                 <div class="row items-center no-wrap q-mb-md">
                   <div>
@@ -531,8 +567,8 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
           </div>
 
           <!-- Donut: solicitudes por estado -->
-          <div class="col-12 col-lg-5">
-            <q-card flat class="tarjeta-luz full-height animar" style="animation-delay: 400ms">
+          <div :class="auth.esAdmin ? 'col-12 col-lg-5' : 'col-12'">
+            <q-card flat v-aparecer="100" class="tarjeta-luz full-height">
               <q-card-section>
                 <div class="titulo-seccion q-mb-md">Solicitudes por estado</div>
 
@@ -575,7 +611,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
         </div>
 
         <!-- Actividad (skyline 3D / heatmap 2D) -->
-        <q-card flat class="tarjeta-luz q-mb-lg animar" style="animation-delay: 460ms">
+        <q-card flat v-aparecer="100" class="tarjeta-luz q-mb-lg">
           <q-card-section>
             <div class="row items-center no-wrap q-mb-md">
               <div class="titulo-seccion q-mb-none">Actividad del laboratorio</div>
@@ -602,7 +638,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
         </q-card>
 
         <!-- Últimas solicitudes -->
-        <q-card flat class="tarjeta-luz q-mb-lg animar" style="animation-delay: 520ms">
+        <q-card flat v-aparecer="100" class="tarjeta-luz q-mb-lg">
           <q-card-section>
             <div class="row items-center no-wrap q-mb-md">
               <div class="titulo-seccion q-mb-none">Últimas solicitudes</div>
@@ -656,7 +692,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
         <!-- Muestras por estado + accesos -->
         <div class="row q-col-gutter-md">
           <div class="col-12 col-lg-5">
-            <q-card flat class="tarjeta-luz full-height animar" style="animation-delay: 580ms">
+            <q-card flat v-aparecer="100" class="tarjeta-luz full-height">
               <q-card-section class="muestras-card">
                 <div class="titulo-seccion q-mb-md">Muestras por estado</div>
                 <div v-if="distribucionMuestras.length" class="barras">
@@ -674,26 +710,52 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
           </div>
 
           <div class="col-12 col-lg-7">
-            <q-card flat class="tarjeta-luz full-height animar" style="animation-delay: 640ms" data-tour="panel-modulos">
+            <q-card flat v-aparecer="100" class="tarjeta-luz full-height">
               <q-card-section>
-                <div class="titulo-seccion q-mb-md">Accesos a módulos</div>
+                <div class="row items-center justify-between q-mb-md">
+                  <div class="titulo-seccion">Accesos rápidos</div>
+                  <q-btn flat dense no-caps color="primary" icon="add" label="Añadir más" @click="selectorAccesosAbierto = true" />
+                </div>
                 <div class="row q-col-gutter-sm">
-                  <div class="col-6 col-md-4" v-for="acceso in accesosVisibles" :key="acceso.name">
-                    <q-card flat class="modulo cursor-pointer" :to="{ name: acceso.name }">
-                      <q-card-section class="row items-center no-wrap q-pa-sm">
+                  <div class="col-12 col-sm-6 col-md-4" v-for="acceso in accesosRapidos" :key="acceso.name">
+                    <router-link class="modulo" :to="{ name: acceso.name }" :aria-label="`Abrir ${acceso.titulo}`">
+                      <div class="row items-center no-wrap q-pa-sm">
                         <span class="modulo__icono"><q-icon :name="acceso.icono" size="18px" /></span>
                         <div class="modulo__texto">
                           <div class="text-subtitle2 text-weight-bold">{{ acceso.titulo }}</div>
                           <div class="text-caption modulo__desc">{{ acceso.descripcion }}</div>
                         </div>
-                      </q-card-section>
-                    </q-card>
+                      </div>
+                    </router-link>
                   </div>
                 </div>
+                <div v-if="!accesosRapidos.length" class="text-caption text-grey-7 q-mt-sm">Elige los módulos que quieras tener a mano.</div>
               </q-card-section>
             </q-card>
           </div>
         </div>
+        <q-dialog v-model="selectorAccesosAbierto">
+          <q-card style="width: 440px; max-width: 90vw">
+            <q-card-section class="row items-center justify-between">
+              <div class="text-h6">Elegir accesos rápidos</div>
+              <q-btn flat round dense icon="close" aria-label="Cerrar" v-close-popup />
+            </q-card-section>
+            <q-card-section class="q-pt-none text-caption text-grey-7">Marca los módulos que quieres mostrar en el panel.</q-card-section>
+            <q-list separator style="max-height: 55vh; overflow-y: auto">
+              <q-item v-for="acceso in accesosVisibles" :key="acceso.name" tag="label" clickable>
+                <q-item-section avatar><q-icon :name="acceso.icono" color="primary" /></q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ acceso.titulo }}</q-item-label>
+                  <q-item-label caption>{{ acceso.descripcion }}</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-checkbox :model-value="accesosElegidos.includes(acceso.name)" :aria-label="`Mostrar ${acceso.titulo}`" @update:model-value="alternarAcceso(acceso.name)" />
+                </q-item-section>
+              </q-item>
+            </q-list>
+            <q-card-actions align="right"><q-btn flat color="primary" label="Listo" v-close-popup /></q-card-actions>
+          </q-card>
+        </q-dialog>
       </template>
     </div>
   </q-page>
@@ -707,7 +769,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 
 .pagina-panel {
   min-height: calc(100vh - 50px);
-  background: #f6f8f6;
+  background: var(--bandeja-fondo);
   color: #212121;
 }
 
@@ -721,12 +783,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 }
 
 .titulo-panel {
-  color: #14261a;
-}
-
-.subtitulo {
-  color: #5f6b61;
-  font-size: 14px;
+  color: #1b5e20;
 }
 
 .linea-viva {
@@ -810,9 +867,9 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 // --- Tarjeta base ---------------------------------------------------------------
 .tarjeta-luz {
   background: #ffffff;
-  border: 1px solid #e4e9e4;
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(16, 42, 18, 0.05);
+  border: 1px solid var(--bandeja-borde);
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 // --- KPIs -----------------------------------------------------------------------
@@ -1183,10 +1240,12 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 
 // --- Módulos --------------------------------------------------------------------------
 .modulo {
+  display: block;
   border: 1px solid #eef1ee;
   border-radius: 12px;
   box-shadow: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  text-decoration: none;
 
   &:hover {
     border-color: #c8e6c9;
@@ -1226,22 +1285,6 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
   text-overflow: ellipsis;
 }
 
-// --- Animación de entrada ---------------------------------------------------------------
-.animar {
-  animation: aparecer 0.5s cubic-bezier(0.22, 0.9, 0.35, 1) both;
-}
-
-@keyframes aparecer {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 // --- Responsive --------------------------------------------------------------------------
 @media (max-width: 600px) {
   .barra {
@@ -1265,7 +1308,6 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animar,
   .vivo__punto {
     animation: none !important;
   }

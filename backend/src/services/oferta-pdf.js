@@ -8,7 +8,10 @@ export async function validarFirma(valor) {
   try {
     const imagen = sharp(Buffer.from(valor, 'base64'), { limitInputPixels: 12000000 });
     if (!['png', 'jpeg'].includes((await imagen.metadata()).format)) throw new Error();
-    return await imagen.rotate().resize({ width: 800, height: 300, fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+    const png = await imagen.rotate().resize({ width: 800, height: 300, fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+    const tinta = await sharp(png).flatten({ background: 'white' }).greyscale().stats();
+    if (tinta.channels[0].min >= 245) throw new Error('Firma en blanco');
+    return png;
   } catch { throw httpError(400, 'La imagen de firma no es válida.'); }
 }
 
@@ -40,7 +43,7 @@ export async function generarOferta(numero, cliente, formulario, items, firma) {
     } catch { throw httpError(400, 'Acorta o revisa el campo ' + etiqueta + ' para que quepa en la plantilla.'); }
   }
   texto(numero, [765,135,190,20], 'Número');
-  texto(formulario.fecha, [775,190,180,20], 'Fecha');
+  texto([formulario.fecha, formulario.hora].filter(Boolean).join(' · '), [775,190,180,20], 'Fecha y hora');
   page.drawRectangle({ ...caja(page,58,342,1041,12), color: rgb(1,1,1) });
   texto('Ítem 1 · ' + formulario.descripcion, [60,342,1037,12], 'Descripción de la muestra');
   const izq = [cliente.nombre, cliente.numero_documento, cliente.direccion, formulario.ciudad, formulario.cargo, formulario.vigencia];
@@ -61,8 +64,8 @@ export async function generarOferta(numero, cliente, formulario, items, firma) {
   await firmaEn(pdf, firma, [475,650,210,78]);
   texto(formulario.responsable, [420,735,410,15], 'Responsable');
   texto(formulario.cargoResponsable, [420,754,410,14], 'Cargo del responsable');
-  texto(cliente.nombre, [358,787,740,11], 'Aceptante');
-  texto(cliente.numero_documento, [358,814,740,10], 'Documento del aceptante');
+  texto(formulario.aceptante || cliente.nombre, [358,787,740,11], 'Aceptante');
+  texto(formulario.documentoAceptante || cliente.numero_documento, [358,814,740,10], 'Documento del aceptante');
   return Buffer.from(await pdf.save());
 }
 
@@ -74,9 +77,10 @@ export async function firmarOferta(borrador, imagen) {
 
 export async function generarRecibo(oferta, pago) {
   const pdf = await PDFDocument.load(oferta.pdf);
-  const page = pdf.getPage(0);
+  const page = oferta.versionFormato === 6 ? pdf.addPage([612, 792]) : pdf.getPage(0);
   const font = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const c = caja(page, 58, 570, 1040, 18);
+  const c = caja(page, 58, 76, 1040, 21);
+  if (oferta.versionFormato === 6) page.drawText('Constancia de pago de la cotización ' + oferta.numero, { x: 32, y: 763, size: 12, font });
   const fecha = new Date(pago.fecha_confirmacion).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
   page.drawRectangle({ ...c, color: rgb(0.86, 0.96, 0.88) });
   page.drawText(`PAGO CONFIRMADO  ·  Recibo ${pago.referencia}  ·  ${fecha}  ·  COP ${Number(pago.monto).toLocaleString('es-CO')}`,

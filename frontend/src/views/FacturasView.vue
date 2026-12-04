@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
 /**
  * /views/FacturasView.vue
  * Facturación electrónica (RF-099 a RF-106). Se genera desde un pago
@@ -9,6 +11,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, post, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
@@ -80,17 +83,13 @@ onMounted(cargar)
 const dialogo = ref(false)
 const guardando = ref(false)
 const pagoSeleccionado = ref(null)
-const formularioRef = ref(null)
 
-const abrirGenerar = async () => {
+const abrirGenerar = () => {
   pagoSeleccionado.value = null
   dialogo.value = true
-  if (!cargando.value) await cargar()
 }
 
 const generar = async () => {
-  if (!pagoSeleccionado.value) return
-
   guardando.value = true
   try {
     const respuesta = await post('/facturas', { pago_id: pagoSeleccionado.value })
@@ -147,14 +146,14 @@ const abrirHistorial = (factura) => {
 
 <template>
   <q-page>
-    <div class="contenedor-app" data-tour="vista-facturas">
+    <div class="contenedor-app">
       <EncabezadoPagina
         titulo="Facturación"
         subtitulo="Facturación electrónica · Factus sandbox"
         icono="receipt"
       >
         <template #acciones>
-          <q-btn unelevated no-caps color="primary" icon="add" label="Generar factura" @click="abrirGenerar" />
+          <q-btn v-if="auth.esAdmin" unelevated no-caps color="primary" icon="add" label="Generar factura" @click="abrirGenerar" />
         </template>
       </EncabezadoPagina>
 
@@ -185,23 +184,16 @@ const abrirHistorial = (factura) => {
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <q-btn flat dense round size="sm" icon="history" color="info" class="action-secondary" @click="abrirHistorial(celda.row)">
-              <q-tooltip>Ver historial</q-tooltip>
-            </q-btn>
-            <q-btn
-              v-if="celda.row.estado === 'generada'"
-              flat dense round size="sm" icon="arrow_forward" color="primary" class="action-secondary"
-              @click="abrirCambioEstado(celda.row)"
-            >
-              <q-tooltip>Cambiar estado</q-tooltip>
-            </q-btn>
+            <AccionesRegistro compacto :principal="{ id: 'historial', icono: 'history', label: 'Ver historial' }"
+              :opciones="celda.row.estado === 'generada' ? [{ id: 'estado', icono: 'arrow_forward', label: 'Cambiar estado' }] : []"
+              @accion="$event === 'historial' ? abrirHistorial(celda.row) : abrirCambioEstado(celda.row)" />
           </q-td>
         </template>
       </TablaDatos>
     </div>
 
     <!-- Generar -->
-    <q-dialog v-model="dialogo" persistent @show="formularioRef?.resetValidation()">
+    <q-dialog v-model="dialogo" persistent>
       <q-card class="dialog-card">
         <q-card-section class="bg-primary text-white row items-center no-wrap q-px-lg q-py-md">
           <q-icon name="receipt" size="28px" class="q-mr-md" />
@@ -213,30 +205,20 @@ const abrirHistorial = (factura) => {
           <q-btn v-close-popup flat round dense icon="close" color="white" />
         </q-card-section>
 
-        <q-form ref="formularioRef" greedy @submit="generar">
-          <q-card-section class="factura-form-fields">
-            <q-select
-              v-model="pagoSeleccionado"
-              outlined dense hide-bottom-space :options="opcionesPago" emit-value map-options label="Pago confirmado *"
-              :rules="[seleccionRequerida('el pago')]" lazy-rules
-              :loading="cargando"
-              :disable="cargando || !opcionesPago.length"
-              @update:model-value="formularioRef?.resetValidation()"
-            >
-              <template #prepend><q-icon name="payments" /></template>
-            </q-select>
+        <q-card-section>
+          <q-select
+            v-model="pagoSeleccionado"
+            outlined dense :options="opcionesPago" emit-value map-options label="Pago confirmado *"
+            :rules="[seleccionRequerida('el pago')]" lazy-rules
+          >
+            <template #prepend><q-icon name="payments" /></template>
+          </q-select>
+        </q-card-section>
 
-            <q-banner v-if="!cargando && !opcionesPago.length && !error" dense class="bg-orange-1 text-orange-10 rounded-borders">
-              <template #avatar><q-icon name="info_outline" /></template>
-              No hay pagos confirmados disponibles sin una factura registrada.
-            </q-banner>
-          </q-card-section>
-
-          <q-card-actions align="right" class="q-px-md q-pb-md">
-            <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-            <q-btn unelevated no-caps type="submit" color="primary" label="Generar factura" :loading="guardando" :disable="cargando || !opcionesPago.length" />
-          </q-card-actions>
-        </q-form>
+        <q-card-actions align="right" class="q-px-md q-pb-md">
+          <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
+          <q-btn v-if="auth.esAdmin" unelevated no-caps color="primary" label="Generar factura" :loading="guardando" @click="generar" />
+        </q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -265,13 +247,13 @@ const abrirHistorial = (factura) => {
 
         <q-card-actions align="right" class="q-px-md q-pb-md">
           <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-          <q-btn unelevated no-caps color="primary" label="Guardar estado" :loading="cambiando" @click="guardarEstado" />
+          <q-btn v-if="auth.esAdmin" unelevated no-caps color="primary" label="Guardar estado" :loading="cambiando" @click="guardarEstado" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <!-- Historial -->
-    <q-dialog v-model="dialogoHistorial" persistent>
+    <q-dialog v-model="dialogoHistorial">
       <q-card class="dialog-card" style="width: 640px">
         <q-card-section class="bg-primary text-white row items-center no-wrap q-px-lg q-py-md">
           <q-icon name="history" size="28px" class="q-mr-md" />
@@ -303,62 +285,3 @@ const abrirHistorial = (factura) => {
     </q-dialog>
   </q-page>
 </template>
-
-<style scoped>
-.factura-form-fields {
-  display: grid;
-  gap: 12px;
-}
-
-@media (max-width: 768px) {
-  :deep(.q-table) {
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 600px) {
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 8px 10px;
-  }
-}
-
-@media (max-width: 480px) {
-  :deep(.q-table) {
-    font-size: 12px;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 6px 8px;
-  }
-}
-
-@media (max-width: 360px) {
-  :deep(.q-table) {
-    font-size: 11.5px;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 5px 6px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 300px) {
-  :deep(.q-table) {
-    font-size: 11px;
-    table-layout: fixed;
-    width: 100%;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 4px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-</style>

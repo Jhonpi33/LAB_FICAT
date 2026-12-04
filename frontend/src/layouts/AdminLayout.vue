@@ -5,29 +5,30 @@
  * El login, el seguimiento y la encuesta NO usan este layout.
  *
  * Diseño: cabecera blanca y limpia (estilo SaaS) con acentos en el verde de
- * marca, mega-menú desplegable a todo el ancho y pie de página con los datos
- * del entorno.
+ * marca, menú lateral claro y pie de página con los datos del entorno.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 
 import { get } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
-import { OPCIONES_MENU } from '@/data/menu'
 import { useAuthStore } from '@/store/Auth'
-import { useAsistenteStore } from '@/store/Asistente'
 import { useNotificar } from '@/composables/useNotificar'
 import { formatDateTime } from '@/utils/formatDate'
 import { mostrarSalpicadura } from '@/splash/controlador'
+import logoSena from '@/assets/logo-labficat.png'
 import AsistenteFlotante from '@/components/Asistente/AsistenteFlotante.vue'
 import TourGuiado from '@/components/Asistente/TourGuiado.vue'
-import logoSena from '@/assets/logo-sena.svg'
 
 const general = useGeneralStore()
 const auth = useAuthStore()
-const asistente = useAsistenteStore()
 const route = useRoute()
 const router = useRouter()
+const $q = useQuasar()
+const menuAbierto = ref(false)
+watch(() => $q.screen.lt.md, movil => { menuAbierto.value = !movil }, { immediate: true })
+const cerrarMenuMovil = () => { if ($q.screen.lt.md) menuAbierto.value = false }
 const { notificarInfo } = useNotificar()
 
 /**
@@ -37,59 +38,6 @@ const { notificarInfo } = useNotificar()
  */
 const pendientes = ref(0)
 let timerNotificaciones = null
-let temporizadorSplash = null
-let animacionMenu = null
-const usarAnime = ref(false)
-
-/** Rebote suave de los círculos del mega-menú (anime.js vía CDN, sin npm). */
-async function animarCirculos() {
-  try {
-    const { waapi, spring, stagger } = await import(/* @vite-ignore */ 'https://esm.sh/animejs')
-    animacionMenu?.cancel?.()
-    animacionMenu = waapi.animate('.megamenu .circle', {
-      y: [0, -12, 0],
-      ease: spring({ stiffness: 120, damping: 16 }),
-      delay: stagger(60),
-      loop: false,
-    })
-    usarAnime.value = true
-  } catch {
-    // Sin conexión se usa la animación CSS de respaldo.
-    usarAnime.value = false
-  }
-}
-
-function detenerAnimacion() {
-  animacionMenu?.cancel?.()
-  animacionMenu = null
-}
-
-watch(
-  () => general.menuAbierto,
-  async (abierto) => {
-    detenerAnimacion()
-    if (!abierto) return
-    await nextTick()
-    await animarCirculos()
-  },
-)
-
-/**
- * El tutorial se abre después de la pantalla de salpicadura: si se mostrara
- * antes, quedaría tapado por su z-index (2147483000).
- */
-function esperarSplash() {
-  return new Promise((resolver) => {
-    function verificar() {
-      if (!document.getElementById('salpicadura')) {
-        resolver()
-        return
-      }
-      temporizadorSplash = setTimeout(verificar, 120)
-    }
-    verificar()
-  })
-}
 
 const cargarPendientes = async () => {
   if (!auth.esStaff) return
@@ -156,22 +104,11 @@ const tiempoRelativo = (fecha) => {
 onMounted(() => {
   cargarPendientes()
   timerNotificaciones = setInterval(cargarPendientes, 30000)
-
-  esperarSplash().then(() => {
-    if (auth.estaAutenticado) asistente.configurar(auth.rol)
-  })
 })
 
-onBeforeUnmount(() => {
-  clearInterval(timerNotificaciones)
-  clearTimeout(temporizadorSplash)
-  detenerAnimacion()
-})
+onBeforeUnmount(() => clearInterval(timerNotificaciones))
 
-watch(() => route.name, () => {
-  general.menuAbierto = false
-  cargarPendientes()
-})
+watch(() => route.name, cargarPendientes)
 
 const salir = () => {
   auth.cerrarSesion()
@@ -191,16 +128,39 @@ const salir = () => {
   router.push({ name: 'login' })
 }
 
+const opcionesMenu = [
+  { name: 'panel', titulo: 'Panel', icono: 'dashboard' },
+  { name: 'clientes', titulo: 'Clientes', icono: 'groups', soloStaff: true },
+  { name: 'solicitudes', titulo: 'Solicitudes', icono: 'assignment', soloStaff: true },
+  { name: 'muestras', titulo: 'Muestras', icono: 'science', soloStaff: true },
+  { name: 'parametros', titulo: 'Parámetros', icono: 'tune', soloAdmin: true },
+  { name: 'cotizaciones', titulo: 'Cotizaciones', icono: 'request_quote', soloStaff: true },
+  { name: 'pagos', titulo: 'Pagos', icono: 'payments', soloStaff: true },
+  { name: 'resultados', titulo: 'Resultados', icono: 'fact_check', soloStaff: true },
+  { name: 'incidencias', titulo: 'Incidencias', icono: 'report_problem', soloStaff: true },
+  { name: 'informes', titulo: 'Informes', icono: 'description', soloStaff: true },
+  { name: 'notificaciones', titulo: 'Notificaciones', icono: 'mail', soloStaff: true },
+  { name: 'facturas', titulo: 'Facturación', icono: 'receipt', soloStaff: true },
+  { name: 'disposiciones', titulo: 'Disposición', icono: 'archive', soloStaff: true },
+  { name: 'usuarios', titulo: 'Usuarios', icono: 'manage_accounts', soloAdmin: true },
+  { name: 'seguimiento', titulo: 'Consulta pública', icono: 'travel_explore' },
+]
+
 const menuVisible = computed(() =>
-  OPCIONES_MENU
+  opcionesMenu
     .filter((o) => (!o.soloAdmin || auth.esAdmin) && (!o.soloStaff || auth.esStaff))
     .map((o) => (o.name === 'notificaciones' ? { ...o, badge: pendientes.value } : o)),
 )
 
-function irA(opcion) {
-  general.menuAbierto = false
-  if (route.name !== opcion.name) router.push({ name: opcion.name })
-}
+const gruposMenu = computed(() => {
+  if (auth.rol !== 'encargado') return [{ titulo: 'Menú', opciones: menuVisible.value }]
+  const grupos = [
+    ['Trabajo del laboratorio', ['panel', 'muestras', 'resultados', 'incidencias', 'informes', 'disposiciones']],
+    ['Solicitudes y clientes', ['solicitudes', 'clientes', 'cotizaciones']],
+    ['Consulta y comunicación', ['pagos', 'facturas', 'notificaciones', 'seguimiento']],
+  ]
+  return grupos.map(([titulo, nombres]) => ({ titulo, opciones: nombres.map(name => menuVisible.value.find(o => o.name === name)).filter(Boolean).map(o => o.name === 'panel' ? { ...o, titulo: 'Mi trabajo' } : o) }))
+})
 
 const tituloSeccion = computed(() => route.meta?.titulo || 'Panel')
 
@@ -226,20 +186,9 @@ const iniciales = computed(() => {
 <template>
   <q-layout view="lHh Lpr lFf">
     <!-- ================= CABECERA (blanca, estilo SaaS) ================= -->
-    <q-header class="cabecera" data-tour="cabecera">
+    <q-header class="cabecera">
       <q-toolbar class="q-px-md">
-        <q-btn
-          v-if="auth.estaAutenticado"
-          flat
-          dense
-          round
-          icon="menu"
-          aria-label="Abrir menú"
-          class="boton-menu boton-menu--hamburguesa q-mr-sm"
-          :aria-expanded="general.menuAbierto"
-          @click="general.alternarMenu()"
-        />
-
+        <q-btn v-if="$q.screen.lt.md" flat dense round icon="menu" aria-label="Abrir menú" class="boton-menu q-mr-sm" @click="menuAbierto = true" />
         <q-toolbar-title class="titulo-cabecera">
           <span class="marca-cabecera">LABFICAT</span>
           <q-icon name="chevron_right" size="16px" class="separador-cabecera" />
@@ -249,19 +198,6 @@ const iniciales = computed(() => {
         <q-space />
 
         <template v-if="auth.estaAutenticado">
-          <!-- Acceso directo al tutorial (estilo "Ayuda" de Loggro) -->
-          <q-btn
-            flat
-            dense
-            round
-            icon="help_outline"
-            aria-label="Guía rápida"
-            class="boton-menu q-mr-sm"
-            @click="asistente.reiniciarTour()"
-          >
-            <q-tooltip>Guía rápida de la aplicación</q-tooltip>
-          </q-btn>
-
           <!-- Campana: abre la bandeja rápida (estilo YouTube/Facebook) -->
           <q-btn
             v-if="auth.esStaff"
@@ -364,37 +300,45 @@ const iniciales = computed(() => {
 
         <q-btn v-else flat dense no-caps icon="login" label="Entrar" class="boton-menu" :to="{ name: 'login' }" />
       </q-toolbar>
-
-      <!-- ================= MEGA-MENÚ (DESPLEGABLE A TODO EL ANCHO) ================= -->
-      <Transition name="megamenu">
-        <nav
-          v-if="general.menuAbierto && auth.estaAutenticado"
-          class="megamenu"
-          :class="{ 'anime-activo': usarAnime }"
-          aria-label="Menú principal"
-          data-tour="menu"
-        >
-          <div class="megamenu__inner">
-            <div class="megamenu__opciones">
-              <button
-                v-for="(opcion, index) in menuVisible"
-                :key="opcion.name"
-                type="button"
-                class="megamenu__enlace"
-                :class="{ 'megamenu__enlace--activo': route.name === opcion.name }"
-                :data-tour="`menu-${opcion.name}`"
-                :style="{ '--i': index }"
-                @click="irA(opcion)"
-              >
-                <span class="circle"><q-icon :name="opcion.icono" size="16px" /></span>
-                <span>{{ opcion.titulo }}</span>
-                <q-icon v-if="opcion.badge" name="circle" size="7px" color="negative" />
-              </button>
-            </div>
-          </div>
-        </nav>
-      </Transition>
     </q-header>
+
+    <!-- ================= MENÚ LATERAL ================= -->
+    <q-drawer v-model="menuAbierto" :breakpoint="1024" bordered :width="268" class="app-drawer bg-white">
+      <!-- Marca -->
+      <div class="bloque-marca">
+        <img :src="logoSena" alt="Logo LABFICAT" width="40" height="40" class="q-mr-sm" />
+        <div>
+          <div class="marca-panel">LAB<span class="marca-panel--acento">FICAT</span></div>
+          <div class="marca-panel__sub">Laboratorio de Alimentos</div>
+        </div>
+      </div>
+
+      <q-separator />
+
+      <div v-if="auth.rol === 'encargado'" class="permiso-menu">
+        <q-icon :name="auth.puedeEditar ? 'edit_note' : 'visibility'" size="18px" />
+        {{ auth.puedeEditar ? 'Acceso operativo' : 'Solo consulta' }}
+      </div>
+      <q-list v-for="grupo in gruposMenu" :key="grupo.titulo" padding>
+        <q-item-label header class="text-uppercase text-caption text-weight-bold texto-suave">{{ grupo.titulo }}</q-item-label>
+        <q-item v-for="opcion in grupo.opciones" :key="opcion.name" v-ripple clickable class="enlace-menu" :to="{ name: opcion.name }" @click="cerrarMenuMovil">
+          <q-item-section avatar><q-icon :name="opcion.icono" /></q-item-section>
+          <q-item-section>{{ opcion.titulo }}</q-item-section>
+          <q-item-section v-if="opcion.badge" side><q-badge color="negative" :label="opcion.badge" /></q-item-section>
+        </q-item>
+      </q-list>
+
+      <!-- Etiqueta de entorno académico (RNF-017) -->
+      <div class="q-px-md entorno-abajo">
+        <div class="tarjeta-entorno">
+          <q-icon name="school" size="18px" />
+          <div>
+            <div class="tarjeta-entorno__titulo">Entorno académico de pruebas</div>
+            <div class="tarjeta-entorno__sub">LABFICAT · v1.0.0 · SENA</div>
+          </div>
+        </div>
+      </div>
+    </q-drawer>
 
     <q-page-container>
       <router-view v-slot="{ Component, route: pagina }">
@@ -407,50 +351,72 @@ const iniciales = computed(() => {
     <!-- ================= PIE DE PÁGINA ================= -->
     <q-footer class="pie">
       <div class="pie__izq">
-        <img :src="logoSena" alt="Logo SENA" width="16" height="16" />
+        <img :src="logoSena" alt="Logo LABFICAT" width="16" height="16" />
         <span>LABFICAT · Laboratorio de Alimentos y Grasas — SENA</span>
       </div>
       <div class="pie__der">
-        <span class="pie__item">
+        <span v-if="auth.esAdmin" class="pie__item">
           <q-icon name="dns" size="13px" />
           {{ general.urlApi }}
         </span>
-        <span class="pie__separador">·</span>
+        <span v-if="auth.esAdmin" class="pie__separador">·</span>
         <span class="pie__item">
           <q-icon name="schedule" size="13px" />
           {{ general.ultimaSincronizacion ? formatDateTime(general.ultimaSincronizacion) : 'sin sincronizar' }}
         </span>
       </div>
     </q-footer>
-
-    <!-- Asistente y recorrido guiado: solo en el área autenticada -->
     <AsistenteFlotante v-if="auth.estaAutenticado" />
     <TourGuiado v-if="auth.estaAutenticado" />
   </q-layout>
 </template>
 
 <style scoped lang="scss">
+.permiso-menu { display: flex; align-items: center; gap: 8px; margin: 14px 18px 0; padding: 10px 12px; background: #eef6ef; color: #285835; border-radius: 10px; font-size: 12px; font-weight: 650; }
+
 // =============================================================================
 // Cabecera blanca limpia (estilo SaaS) + pie de página con datos del entorno.
 // =============================================================================
 
+// main.scss reserva una franja fija para el scrollbar (`scrollbar-gutter:
+// stable`); en páginas sin scroll esa franja queda vacía a la derecha de la
+// cabecera, el contenido y el pie. Aquí se desactiva para que todo llegue
+// hasta el borde (si la página sí tiene scroll, el scrollbar aparece normal).
+:global(html) {
+  scrollbar-gutter: auto;
+}
+
 // --- Cabecera ------------------------------------------------------------------
 .cabecera {
-  position: relative;
+  // OJO: NO poner `position: relative` aquí. Quasar fija la cabecera con
+  // `fixed-top`; con `relative` + `left: 268px` la cabecera se corre 268px a
+  // la derecha y la campana, el usuario y el botón de salir quedan fuera de
+  // la pantalla.
   background: rgba(255, 255, 255, 0.94);
   color: #14261a;
   border-bottom: 1px solid #e4e9e4;
-  box-shadow: 0 8px 26px rgba(25, 55, 36, 0.055);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+}
 
-  &::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 -1px;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(46, 125, 50, 0.38), transparent);
-  }
+// La cabecera es fija: el espacio lo da la página (no el contenedor) para que
+// no se cuente dos veces y el contenido quede pegado en su sitio.
+:deep(.q-page-container) {
+  padding-top: 0 !important;
+  padding-left: 268px !important;
+  overflow-x: hidden;
+}
+
+:deep(.q-header) {
+  left: 268px !important;
+}
+@media (max-width: 1023px) {
+  :deep(.q-page-container) { padding-left: 0 !important; }
+  :deep(.q-header) { left: 0 !important; }
+}
+
+:deep(.q-page) {
+  padding-top: 68px;
 }
 
 .cabecera :deep(.q-toolbar) {
@@ -500,14 +466,6 @@ const iniciales = computed(() => {
 
 .separador-cabecera-vertical {
   background: #eef1ee;
-}
-
-// main.scss reserva una franja fija para el scrollbar (`scrollbar-gutter:
-// stable`); en páginas sin scroll esa franja queda vacía a la derecha de la
-// cabecera, el contenido y el pie. Aquí se desactiva para que todo llegue
-// hasta el borde (si la página sí tiene scroll, el scrollbar aparece normal).
-:global(html) {
-  scrollbar-gutter: auto;
 }
 
 // --- Bandeja rápida de notificaciones (campana) --------------------------------
@@ -631,155 +589,62 @@ const iniciales = computed(() => {
   color: #8a978d;
 }
 
-// --- Mega-menú desplegable a todo el ancho ---------------------------------------
-.boton-menu--hamburguesa[aria-expanded='true'] {
-  background: rgba(46, 125, 50, 0.12);
+// --- Marca del menú -------------------------------------------------------------
+.bloque-marca {
+  display: flex;
+  align-items: center;
+  height: 69px;
+  padding: 0 18px;
+  background: #fff;
+  border-bottom: 1px solid #e4e9e4;
+}
+
+.marca-panel {
+  font-size: 1.02rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.1;
   color: #1b5e20;
 }
 
-.megamenu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 3000;
-  background: rgba(255, 255, 255, 0.98);
-  border-bottom: 1px solid #dce8dd;
-  box-shadow: 0 26px 60px rgba(16, 42, 18, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-
-  // Dos zonas: el plano de opciones (llena el ancho) y la tarjeta a la derecha.
-  &__inner {
-    display: flex;
-    align-items: stretch;
-    gap: clamp(10px, 1.4vw, 18px);
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: clamp(10px, 1.4vw, 16px) clamp(12px, 2vw, 26px);
-  }
-
-  // Cada fila se reparte el sobrante: ninguna fila queda con hueco al final.
-  &__opciones {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    flex: 1 1 auto;
-    gap: 4px 6px;
-    min-width: 0;
-  }
-
-  &__enlace {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    flex: 1 1 190px;
-    min-height: 40px;
-    padding: 5px 9px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: #4d594f;
-    font-family: inherit;
-    font-size: 13.5px;
-    font-weight: 650;
-    text-align: left;
-    cursor: pointer;
-    transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-
-    .circle {
-      display: grid;
-      flex: none;
-      place-items: center;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      background: #eaf5eb;
-      color: #2e7d32;
-      transition: transform 0.18s ease;
-    }
-
-    &:hover,
-    &:focus-visible {
-      background: #f0f7f0;
-      color: #1b5e20;
-      outline: none;
-
-      .circle {
-        transform: scale(1.08);
-      }
-    }
-
-    &--activo {
-      background: #e8f5e9;
-      color: #17632e;
-      box-shadow: inset 3px 0 0 #2e7d32;
-
-      .circle {
-        background: #cfe7d2;
-        color: #17632e;
-      }
-    }
-  }
-
+.marca-panel--acento {
+  color: #2e7d32;
 }
 
-// --- Cortina: el menú baja desde la cabecera cubriendo todo el ancho -------------
-.megamenu-enter-active {
-  transition: clip-path 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-
-  .megamenu__inner {
-    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  }
+.marca-panel__sub {
+  font-size: 11.5px;
+  color: #8a978d;
 }
 
-.megamenu-leave-active {
-  transition: clip-path 0.28s cubic-bezier(0.55, 0, 0.65, 0.2), opacity 0.2s ease;
+// Tarjeta de entorno académico (parte inferior del menú)
+.entorno-abajo {
+  padding-bottom: 14px;
 }
 
-.megamenu-enter-from {
-  opacity: 0.9;
-  clip-path: inset(0 0 100% 0);
-
-  .megamenu__inner {
-    transform: translateY(-8px);
-  }
+.tarjeta-entorno {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #f0f7f0;
+  border: 1px solid #dbe7dc;
+  border-radius: 14px;
+  color: #2e7d32;
+  box-shadow: 0 8px 22px rgba(29, 78, 38, 0.055);
 }
 
-.megamenu-leave-to {
-  opacity: 0;
-  clip-path: inset(0 0 100% 0);
+.tarjeta-entorno__titulo {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1b5e20;
+  line-height: 1.3;
+  margin-bottom: 3px;
 }
 
-// Respaldo si anime.js no está disponible: rebote suave y escalonado.
-.megamenu:not(.anime-activo) .circle {
-  animation: menu-circulo 0.6s ease-out both;
-  animation-delay: calc(var(--i) * 60ms);
-}
-
-@keyframes menu-circulo {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-12px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .megamenu-enter-active,
-  .megamenu-leave-active,
-  .megamenu-enter-active .megamenu__inner {
-    transition: opacity 0.15s ease;
-  }
-
-  .megamenu-enter-from {
-    clip-path: none;
-
-    .megamenu__inner {
-      transform: none;
-    }
-  }
+.tarjeta-entorno__sub {
+  font-size: 10.5px;
+  color: #7d8a80;
 }
 
 // --- Pie de página ------------------------------------------------------------------
@@ -827,67 +692,45 @@ const iniciales = computed(() => {
   color: #c2cbc3;
 }
 
-@media (max-width: 768px) {
+.enlace-menu {
+  position: relative;
+  min-height: 44px;
+  margin: 3px 10px;
+  border-radius: 13px;
+  color: #4f5f52;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.2s ease;
 
-  .menu-notificaciones__item {
-    padding: 10px 14px;
+  &:hover {
+    background: #f0f7f0;
+    color: #1b5e20;
+    transform: translateX(3px);
   }
 
-  .menu-notificaciones__item :deep(.q-avatar) {
-    width: 34px !important;
-    height: 34px !important;
+  &.router-link-active {
+    background: linear-gradient(105deg, #e8f5e9, #f4faf4);
+    color: #17632e;
+    font-weight: 750;
+    box-shadow: inset 3px 0 0 #2e7d32, 0 4px 14px rgba(27, 94, 32, 0.06);
   }
 
-  .cabecera :deep(.q-toolbar) {
-    min-height: 60px;
-    padding-inline: 12px;
-  }
-
-  .titulo-cabecera {
-    min-width: 0;
-  }
-
-  .seccion-cabecera {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  &.router-link-active :deep(.q-icon) {
+    color: #24733a;
   }
 }
 
-@media (max-width: 720px) {
-  .megamenu__inner {
-    flex-direction: column;
-    max-height: calc(100vh - 80px);
-    overflow-y: auto;
-  }
+.enlace-menu :deep(.q-icon) {
+  transition: transform 0.2s ease, color 0.2s ease;
+}
 
-  .megamenu__opciones {
-    grid-template-columns: repeat(2, 1fr);
-  }
+.enlace-menu:hover :deep(.q-icon) {
+  transform: scale(1.08);
 }
 
 @media (max-width: 600px) {
-
-  .menu-notificaciones {
-    width: calc(100vw - 32px);
-    max-width: calc(100vw - 32px) !important;
-  }
-
-  .menu-notificaciones__item {
-    padding: 10px 12px;
-  }
-
-  .menu-notificaciones__item :deep(.q-avatar) {
-    width: 32px !important;
-    height: 32px !important;
-  }
-
-  .menu-notificaciones__item :deep(.q-badge) {
-    font-size: 10px;
-    padding: 4px 6px;
-  }
-
   .seccion-cabecera {
     font-size: 0.82rem;
   }
@@ -905,164 +748,4 @@ const iniciales = computed(() => {
     max-width: 78vw;
   }
 }
-
-@media (max-width: 480px) {
-
-  .menu-notificaciones__item {
-    padding: 10px;
-  }
-
-  .menu-notificaciones__item :deep(.q-avatar) {
-    width: 30px !important;
-    height: 30px !important;
-  }
-
-  .menu-notificaciones__item :deep(.q-badge) {
-    font-size: 9.5px;
-    padding: 3px 5px;
-  }
-
-  .megamenu__opciones {
-    grid-template-columns: 1fr;
-  }
-
-  .cabecera :deep(.q-toolbar) {
-    min-height: 56px;
-    padding-inline: 10px;
-  }
-}
-
-@media (max-width: 360px) {
-
-  .menu-notificaciones__item {
-    padding: 9px 8px;
-  }
-
-  .menu-notificaciones__item :deep(.q-avatar) {
-    width: 28px !important;
-    height: 28px !important;
-  }
-
-  .menu-notificaciones__item :deep(.q-badge) {
-    font-size: 9px;
-    padding: 3px 5px;
-  }
-
-  .cabecera :deep(.q-toolbar) {
-    padding-inline: 8px;
-  }
-
-  .cabecera :deep(.q-btn.q-mr-sm) {
-    margin-right: 2px;
-  }
-
-  .marca-cabecera {
-    font-size: 0.85rem;
-    letter-spacing: 0.04em;
-  }
-
-  .seccion-cabecera {
-    font-size: 0.8rem;
-  }
-
-  .menu-notificaciones {
-    width: calc(100vw - 16px);
-    max-width: calc(100vw - 16px) !important;
-  }
-
-  .pie {
-    padding: 8px 10px;
-  }
-
-  .pie__izq {
-    min-width: 0;
-  }
-
-  .pie__izq span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .pie__der {
-    width: 100%;
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-
-  .pie__item {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 300px) {
-
-  .menu-notificaciones__item {
-    padding: 8px;
-  }
-
-  .menu-notificaciones__item :deep(.q-avatar) {
-    width: 26px !important;
-    height: 26px !important;
-  }
-
-  .menu-notificaciones__item :deep(.q-badge) {
-    font-size: 9px;
-    padding: 2px 4px;
-  }
-
-  .menu-notificaciones__mensaje {
-    font-size: 11px;
-  }
-
-  :global(body) {
-    min-width: 0;
-  }
-
-  :global(html) {
-    overflow-x: clip;
-  }
-
-  .q-page :deep(.skyline__escena) {
-    contain: paint;
-  }
-
-  .cabecera :deep(.q-toolbar) {
-    min-height: 54px;
-    padding-inline: 6px;
-  }
-
-  .cabecera :deep(.q-btn.q-mr-sm) {
-    margin-right: 1px;
-  }
-
-  .titulo-cabecera {
-    gap: 4px;
-  }
-
-  .marca-cabecera {
-    font-size: 0.8rem;
-    letter-spacing: 0.02em;
-  }
-
-  .seccion-cabecera {
-    font-size: 0.78rem;
-  }
-
-  .q-page :deep(.donut-contenedor) {
-    width: 120px;
-    height: 120px;
-  }
-
-  :deep(.grafica-scroll .grafica-area) {
-    min-width: 0;
-    max-width: 100%;
-    height: auto;
-  }
-}
 </style>
-
-
-
-

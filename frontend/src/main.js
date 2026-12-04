@@ -9,6 +9,7 @@ import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 
 import App from './App.vue'
+import { aparecer } from './directivas/aparecer'
 import { router } from './router'
 import api from './plugins/axios'
 import { instalarQuasar } from './plugins/quasar'
@@ -19,6 +20,7 @@ import { mostrarSalpicadura } from './splash/controlador'
 import './styles/main.scss'
 
 const app = createApp(App)
+app.directive('aparecer', aparecer)
 
 // Pinia con el plugin de persistencia: los stores que declaren "persist: true"
 // se guardan solos en localStorage y se recuperan al abrir la aplicación.

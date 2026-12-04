@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
 /**
  * /views/IncidenciasView.vue
  * Incidencias del proceso (RF-063 a RF-074): informativas, demoras y
@@ -9,6 +11,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, post, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
@@ -172,7 +175,7 @@ const abrirRespuestas = (incidencia) => {
         icono="report_problem"
       >
         <template #acciones>
-          <q-btn unelevated no-caps color="primary" icon="add" label="Nueva incidencia" @click="abrirCreacion" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" icon="add" label="Nueva incidencia" @click="abrirCreacion" />
         </template>
       </EncabezadoPagina>
 
@@ -218,16 +221,11 @@ const abrirRespuestas = (incidencia) => {
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <q-btn
-              v-if="celda.row.respuestas?.length"
-              flat dense round size="sm" icon="forum" color="green-9" class="action-secondary"
-              @click="abrirRespuestas(celda.row)"
-            >
-              <q-tooltip>Ver respuestas ({{ celda.row.respuestas.length }})</q-tooltip>
-            </q-btn>
-            <q-btn flat dense round size="sm" icon="swap_horiz" color="info" class="action-secondary" @click="abrirCambioEstado(celda.row)">
-              <q-tooltip>Cambiar estado</q-tooltip>
-            </q-btn>
+            <AccionesRegistro compacto :principal="celda.row.respuestas?.length
+              ? { id: 'respuestas', icono: 'forum', label: 'Ver respuestas' }
+              : { id: 'estado', icono: 'swap_horiz', label: 'Cambiar estado' }"
+              :opciones="celda.row.respuestas?.length ? [{ id: 'estado', icono: 'swap_horiz', label: 'Cambiar estado' }] : []"
+              @accion="$event === 'respuestas' ? abrirRespuestas(celda.row) : abrirCambioEstado(celda.row)" />
           </q-td>
         </template>
       </TablaDatos>
@@ -304,7 +302,7 @@ const abrirRespuestas = (incidencia) => {
 
           <q-card-actions align="right" class="q-px-md q-pb-md">
             <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-            <q-btn unelevated no-caps type="submit" color="primary" class="btn-ok" label="Registrar incidencia" :loading="guardando" />
+            <q-btn v-if="auth.puedeEditar" unelevated no-caps type="submit" color="primary" class="btn-ok" label="Registrar incidencia" :loading="guardando" />
           </q-card-actions>
         </q-form>
       </q-card>
@@ -334,7 +332,7 @@ const abrirRespuestas = (incidencia) => {
 
         <q-card-actions align="right" class="q-px-md q-pb-md">
           <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-          <q-btn unelevated no-caps color="primary" label="Guardar estado" :loading="cambiando" @click="guardarEstado" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" label="Guardar estado" :loading="cambiando" @click="guardarEstado" />
         </q-card-actions>
       </q-card>
     </q-dialog>

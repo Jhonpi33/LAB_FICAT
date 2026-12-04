@@ -28,6 +28,7 @@ const passwordOpcionalRule = body('password')
   });
 
 const crearRules = [
+  body('permiso_editar').optional().isBoolean({ strict: true }).withMessage('El permiso debe ser booleano'),
   nombreRule,
   emailRule,
   passwordRule,
@@ -42,6 +43,7 @@ const crearRules = [
 ];
 
 const editarRules = [
+  body('permiso_editar').optional().isBoolean({ strict: true }).withMessage('El permiso debe ser booleano'),
   nombreRule,
   emailRule,
   passwordOpcionalRule,

@@ -3,11 +3,11 @@ import * as controller from '../controllers/parametros.controller.js';
 import { crearRules, editarRules, activoRules } from '../validators/parametros.validators.js';
 import validar from '../middlewares/validar.js';
 import { requireAuth } from '../middlewares/auth.js';
-import { requireRole } from '../middlewares/roles.js';
+import { requireRole, requireWritePermission, requireAdminWrite } from '../middlewares/roles.js';
 
 const router = express.Router();
 
-router.use(requireAuth, requireRole('admin', 'encargado'));
+router.use(requireAuth, requireRole('admin', 'encargado'), requireWritePermission, requireAdminWrite);
 
 router.get('/', controller.listar);
 router.post('/', crearRules, validar, controller.crear);

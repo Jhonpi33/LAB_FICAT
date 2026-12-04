@@ -29,6 +29,7 @@ export const useAuthStore = defineStore(
     const nombreUsuario = computed(() => usuario.value?.nombre || 'Invitado')
     const esAdmin = computed(() => usuario.value?.rol === 'admin')
     const esStaff = computed(() => ['admin', 'encargado'].includes(usuario.value?.rol))
+    const puedeEditar = computed(() => esAdmin.value || (usuario.value?.rol === 'encargado' && usuario.value?.permiso_editar === true))
     const rol = computed(() => usuario.value?.rol || null)
 
     // --- actions ------------------------------------------------------------
@@ -53,6 +54,7 @@ export const useAuthStore = defineStore(
       nombreUsuario,
       esAdmin,
       esStaff,
+      puedeEditar,
       rol,
       guardarSesion,
       cerrarSesion,

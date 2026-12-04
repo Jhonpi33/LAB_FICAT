@@ -20,29 +20,29 @@ defineProps({
 </script>
 
 <template>
-  <header class="encabezado-pagina">
+  <header v-aparecer class="encabezado-pagina">
     <div class="row items-center justify-between q-col-gutter-md">
       <div class="col-12 col-sm">
         <div class="row items-center no-wrap">
           <q-avatar
             v-if="icono"
             square
-            size="44px"
+            size="50px"
             color="primary"
             text-color="white"
             class="q-mr-md encabezado-pagina__icono"
           >
-            <q-icon :name="icono" size="24px" />
+            <q-icon :name="icono" size="26px" />
           </q-avatar>
 
           <div>
             <h1 class="titulo-vista style-text">{{ titulo }}</h1>
-            <p v-if="subtitulo" class="encabezado-pagina__subtitulo">{{ subtitulo }}</p>
+            <p v-if="subtitulo" class="encabezado-pagina__subtitulo etiqueta-bandeja">{{ subtitulo }}</p>
           </div>
         </div>
       </div>
 
-      <div class="col-12 col-sm-auto">
+      <div v-if="$slots.acciones" class="col-12 col-sm-auto encabezado-pagina__acciones">
         <slot name="acciones" />
       </div>
     </div>
@@ -54,15 +54,13 @@ defineProps({
 <style scoped lang="scss">
 .encabezado-pagina {
   margin-bottom: 24px;
-
+  .titulo-vista { color: #1b5e20; font-weight: 800; letter-spacing: -.01em; }
   &__icono {
-    border-radius: 10px;
+    border-radius: 14px;
+    background-image: linear-gradient(135deg, #43a047, #2e7d32);
+    box-shadow: 0 8px 18px rgb(46 125 50 / 28%);
   }
-
-  &__subtitulo {
-    font-size: 14px;
-    color: #616161;
-    margin: 4px 0 0;
-  }
+  &__subtitulo { margin: 8px 0 0; }
+  &__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 }
 </style>

@@ -12,7 +12,9 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5174, // el mismo puerto que el backend permite en CORS (FRONTEND_URL)
     strictPort: true,
-    allowedHosts: ['.trycloudflare.com'],
+    // Los enlaces temporales de Cloudflare cambian en cada túnel. El sufijo
+    // permite que compañeros abran la vista de desarrollo sin bloquear Vite.
+    allowedHosts: ['.trycloudflare.com', 'browsing-fred-accompanied-stage.trycloudflare.com'],
   },
   plugins: [
     // transformAssetUrls permite que componentes de Quasar (q-img, q-avatar...)

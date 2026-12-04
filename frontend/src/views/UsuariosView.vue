@@ -8,6 +8,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, post, put, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
@@ -71,7 +72,7 @@ const usuarioEditando = ref(null)
 const formularioRef = ref(null)
 const verPassword = ref(false)
 
-const formularioVacio = () => ({ nombre: '', email: '', password: '', confirmacion: '', rol: 'encargado' })
+const formularioVacio = () => ({ nombre: '', email: '', password: '', confirmacion: '', rol: 'encargado', permiso_editar: false })
 const formulario = ref(formularioVacio())
 
 const esEdicion = computed(() => usuarioEditando.value !== null)
@@ -91,6 +92,7 @@ const abrirEdicion = (usuario) => {
     password: '',
     confirmacion: '',
     rol: usuario.rol,
+    permiso_editar: usuario.permiso_editar === true,
   }
   dialogo.value = true
 }
@@ -100,6 +102,7 @@ const guardar = async () => {
 
   try {
     const datos = {
+      permiso_editar: formulario.value.rol === 'encargado' && formulario.value.permiso_editar,
       nombre: formulario.value.nombre.trim(),
       email: formulario.value.email.trim(),
     }
@@ -145,7 +148,7 @@ const cambiarEstado = async (usuario) => {
 
 <template>
   <q-page>
-    <div class="contenedor-app" data-tour="vista-usuarios">
+    <div class="contenedor-app">
       <EncabezadoPagina
         titulo="Usuarios"
         subtitulo="Cuentas del personal del laboratorio"
@@ -193,27 +196,15 @@ const cambiarEstado = async (usuario) => {
         </template>
         <template #body-cell-activo="celda">
           <q-td :props="celda" class="text-center">
-            <q-badge :color="celda.row.activo ? 'positive' : 'negative'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
+            <q-badge :color="celda.row.activo ? 'positive' : 'grey-6'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
           </q-td>
         </template>
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <q-btn
-              flat dense round size="sm" icon="edit" color="primary" class="action-secondary"
-              @click="abrirEdicion(celda.row)"
-            >
-              <q-tooltip>Editar</q-tooltip>
-            </q-btn>
-
-            <q-btn
-              flat dense round size="sm" class="action-secondary"
-              :icon="celda.row.activo ? 'toggle_on' : 'toggle_off'"
-              :color="celda.row.activo ? 'positive' : 'negative'"
-              @click="cambiarEstado(celda.row)"
-            >
-              <q-tooltip>{{ celda.row.activo ? 'Desactivar' : 'Activar' }}</q-tooltip>
-            </q-btn>
+            <AccionesRegistro compacto :principal="{ id: 'editar', icono: 'edit', label: 'Editar' }"
+              :opciones="[{ id: 'estado', icono: celda.row.activo ? 'toggle_off' : 'toggle_on', label: celda.row.activo ? 'Desactivar' : 'Activar', peligro: celda.row.activo }]"
+              @accion="$event === 'editar' ? abrirEdicion(celda.row) : cambiarEstado(celda.row)" />
           </q-td>
         </template>
       </TablaDatos>
@@ -300,6 +291,8 @@ const cambiarEstado = async (usuario) => {
               <template #prepend><q-icon name="badge" /></template>
             </q-select>
 
+            <q-toggle v-if="formulario.rol === 'encargado'" v-model="formulario.permiso_editar" label="Permitir registrar y editar la operación del laboratorio" />
+            <p v-if="formulario.rol === 'encargado'" class="text-caption">Sin este permiso, el encargado solo consulta. No puede administrar usuarios, configurar parámetros ni emitir o modificar facturas.</p>
             <q-banner v-if="!esEdicion" dense class="bg-green-1 text-green-10 rounded-borders">
               <template #avatar><q-icon name="info" /></template>
               Las cuentas nuevas se crean con el rol <strong>Encargado</strong>. Los
@@ -320,57 +313,3 @@ const cambiarEstado = async (usuario) => {
     </q-dialog>
   </q-page>
 </template>
-
-<style scoped lang="scss">
-@media (max-width: 768px) {
-  :deep(.q-table) {
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 600px) {
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 8px 10px;
-  }
-}
-
-@media (max-width: 480px) {
-  :deep(.q-table) {
-    font-size: 12px;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 6px 8px;
-  }
-}
-
-@media (max-width: 360px) {
-  :deep(.q-table) {
-    font-size: 11.5px;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 5px 6px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 300px) {
-  :deep(.q-table) {
-    font-size: 11px;
-    table-layout: fixed;
-    width: 100%;
-  }
-
-  :deep(.q-table th),
-  :deep(.q-table td) {
-    padding: 4px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-</style>

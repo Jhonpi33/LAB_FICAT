@@ -44,7 +44,7 @@ async function crear(data) {
     password: data.password,
     rol: 'encargado',
     activo: true,
-    permiso_editar: false,
+    permiso_editar: data.permiso_editar === true,
     permiso_eliminar: false
   });
 
@@ -66,6 +66,9 @@ async function editar(id, data) {
   usuario.email = email;
   if (data.rol) usuario.rol = data.rol;
   if (data.password) usuario.password = data.password;
+  if (data.permiso_editar !== undefined) usuario.permiso_editar = data.permiso_editar === true;
+  if (usuario.rol !== 'encargado') usuario.permiso_editar = false;
+  usuario.permiso_eliminar = false;
 
   await usuario.save();
   return { ...usuario.toObject({ versionKey: false }), password: undefined };

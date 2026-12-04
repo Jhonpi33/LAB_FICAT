@@ -1,5 +1,8 @@
 <script setup>
-import FormatoInterno from '@/components/FormatoInterno.vue'
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
+import FormatosMuestra from '@/components/FormatosMuestra.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 import RecepcionDialog from '@/components/RecepcionDialog.vue'
 /**
  * /views/MuestrasView.vue
@@ -8,16 +11,19 @@ import RecepcionDialog from '@/components/RecepcionDialog.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
-import TablaDatos from '@/components/Tables/TablaDatos.vue'
 
 import { get, patch } from '@/services/api.service'
 import api from '@/plugins/axios'
 import { useGeneralStore } from '@/store/General'
 import { useNotificar } from '@/composables/useNotificar'
 import { useConfirmar } from '@/composables/useConfirmar'
+import { useRoute, useRouter } from 'vue-router'
+import { puedeRecibirMuestras } from '@/utils/recepcionSolicitud'
 import { formatDate } from '@/utils/formatDate'
 import { requerido, seleccionRequerida, enteroMayorA } from '@/utils/reglas'
 
+const route = useRoute()
+const router = useRouter()
 const general = useGeneralStore()
 const { notificarOk, notificarError, notificarInfo } = useNotificar()
 const { confirmar } = useConfirmar()
@@ -49,32 +55,44 @@ const TIPO_FISICO = [
 ]
 const RECEPCION_LABEL = { pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada' }
 const ETAPA_SIGUIENTE = { ingresada: 'en_proceso', en_proceso: 'en_analisis', en_analisis: 'resultados_validados' }
-const ETAPA_LABEL = { ingresada: 'Ingresada', en_proceso: 'En proceso', en_analisis: 'En análisis', resultados_validados: 'Resultados validados' }
-
-const columnas = [
-  { name: 'codigo', label: 'Código', field: 'codigo', align: 'left', sortable: true },
-  { name: 'nombre_muestra', label: 'Muestra', field: 'nombre_muestra', align: 'left', sortable: true },
-  { name: 'cliente', label: 'Cliente', field: (row) => row.cliente_id?.nombre || '', align: 'left' },
-  { name: 'cantidad', label: 'Cantidad', field: 'cantidad', align: 'right' },
-  { name: 'recepcion', label: 'Recepción', field: 'estado_recepcion', align: 'center', sortable: true },
-  { name: 'estado', label: 'Estado', field: 'estado', align: 'center', sortable: true },
-  { name: 'fecha', label: 'Recibida', field: 'fecha_recepcion', align: 'left', sortable: true, format: (v) => formatDate(v) },
-  // Ancho mínimo explícito (encabezado y celdas) para que la columna cubra todos
-  // sus botones y las líneas de la tabla lleguen hasta el final.
-  {
-    name: 'acciones', label: 'Acciones', field: 'acciones', align: 'right',
-    style: 'min-width: 580px; white-space: nowrap',
-    headerStyle: 'min-width: 580px; white-space: nowrap',
-  },
-]
+const ETAPA_LABEL = {
+  ingresada: 'Ingresada', en_proceso: 'En proceso', en_analisis: 'En análisis',
+  resultados_validados: 'Resultados validados', cerrada: 'Cerrada',
+  rechazada: 'Rechazada', en_almacen: 'En almacén', devuelta: 'Devuelta', desechada: 'Desechada',
+}
 
 const muestras = ref([])
 const solicitudes = ref([])
 const parametros = ref([])
 const cargando = ref(false)
 const error = ref(null)
+const busqueda = ref('')
+const filtroRecepcion = ref('todas')
+const pagina = ref(1)
+const porPagina = 8
+const filtrosRecepcion = [
+  { id: 'todas', label: 'Todas', icono: 'inventory_2', detalle: 'Inventario completo' },
+  { id: 'pendiente', label: 'Pendientes', icono: 'schedule', detalle: 'Por recibir' },
+  { id: 'aceptada', label: 'Aceptadas', icono: 'task_alt', detalle: 'Recepción aprobada' },
+  { id: 'rechazada', label: 'Rechazadas', icono: 'cancel', detalle: 'No recibidas' },
+]
+const conteoRecepcion = computed(() => Object.fromEntries(filtrosRecepcion.map(filtro => [
+  filtro.id, filtro.id === 'todas' ? muestras.value.length : muestras.value.filter(m => m.estado_recepcion === filtro.id).length,
+])))
+const muestrasFiltradas = computed(() => muestras.value.filter(muestra => {
+  if (filtroRecepcion.value !== 'todas' && muestra.estado_recepcion !== filtroRecepcion.value) return false
+  const texto = (busqueda.value || '').trim().toLocaleLowerCase('es-CO')
+  return !texto || [muestra.codigo, muestra.nombre_muestra, muestra.cliente_id?.nombre,
+    muestra.cliente_id?.numero_documento, muestra.descripcion]
+    .some(valor => String(valor || '').toLocaleLowerCase('es-CO').includes(texto))
+}))
+const paginas = computed(() => Math.max(1, Math.ceil(muestrasFiltradas.value.length / porPagina)))
+const muestrasPagina = computed(() => muestrasFiltradas.value.slice((pagina.value - 1) * porPagina, pagina.value * porPagina))
+watch([busqueda, filtroRecepcion], () => { pagina.value = 1 })
 
-const opcionesSolicitud = computed(() => solicitudes.value.map((s) => ({ label: `#${s.descripcion}`, value: s._id })))
+const opcionesSolicitud = computed(() => solicitudes.value.filter(puedeRecibirMuestras).map(s => ({
+  label: [s.cliente_id?.nombre, s.descripcion].filter(Boolean).join(' · '), value: s._id,
+})))
 const opcionesParametro = computed(() => parametros.value.map((p) => ({ label: p.nombre, value: p._id })))
 
 const cargar = async () => {
@@ -98,7 +116,7 @@ const cargar = async () => {
   }
 }
 
-onMounted(cargar)
+
 
 // --- Formulario --------------------------------------------------------------
 const dialogo = ref(false)
@@ -116,6 +134,10 @@ const formularioVacio = () => ({
   verificacion_fisica: false,
 })
 const formulario = ref(formularioVacio())
+watch(() => formulario.value.solicitud_id, id => {
+  const cotizados = solicitudes.value.find(solicitud => solicitud._id === id)?.parametrosCotizados || []
+  formulario.value.parametros_ids = [...new Set(cotizados)].filter(id => parametros.value.some(parametro => parametro._id === id))
+})
 
 // RF-018: la unidad se ajusta al tipo físico (sólido -> g, líquido -> ml).
 watch(() => formulario.value.tipo_fisico, (valor) => {
@@ -125,10 +147,29 @@ watch(() => formulario.value.tipo_fisico, (valor) => {
 // RF-019: aviso cuando la cantidad es menor a 300 g/ml.
 const cantidadBaja = computed(() => Number(formulario.value.cantidad) > 0 && Number(formulario.value.cantidad) < 300)
 
-const abrirCreacion = () => {
-  formulario.value = formularioVacio()
+const abrirCreacion = (solicitudId = null) => {
+  formulario.value = { ...formularioVacio(), solicitud_id: solicitudId }
   dialogo.value = true
 }
+
+async function abrirDesdeSolicitud() {
+  const solicitudId = route.query.solicitud
+  if (!solicitudId || cargando.value || error.value || !auth.puedeEditar) return
+  if (opcionesSolicitud.value.some(opcion => opcion.value === solicitudId)) {
+    abrirCreacion(solicitudId)
+  } else {
+    notificarError('La solicitud no está habilitada para registrar muestras.')
+  }
+  const query = { ...route.query }
+  delete query.solicitud
+  await router.replace({ query })
+}
+
+onMounted(async () => {
+  await cargar()
+  await abrirDesdeSolicitud()
+})
+watch(() => route.query.solicitud, abrirDesdeSolicitud)
 
 const guardar = async () => {
   guardando.value = true
@@ -222,6 +263,36 @@ const avanzarEtapa = async (muestra) => {
     notificarError(e)
   }
 }
+function opcionesMuestra(muestra) {
+  const opciones = []
+  if (!auth.puedeEditar) return opciones
+  if (muestra.estado_recepcion === 'pendiente') {
+    opciones.push({ id: 'aceptar', icono: 'check_circle', label: 'Aceptar recepción' })
+    opciones.push({ id: 'rechazar', icono: 'cancel', label: 'Rechazar recepción', peligro: true })
+  } else if (muestra.estado_recepcion === 'aceptada' && muestra.estado === 'en_analisis') {
+    opciones.push({ id: 'resultados', icono: 'fact_check', label: 'Registrar o validar resultados' })
+  } else if (muestra.estado === 'resultados_validados') {
+    opciones.push({ id: 'informe', icono: 'description', label: 'Generar informe' })
+  } else if (muestra.estado_recepcion === 'aceptada' && ETAPA_SIGUIENTE[muestra.estado]) {
+    opciones.push({ id: 'etapa', icono: 'arrow_forward', label: 'Pasar a ' + ETAPA_LABEL[ETAPA_SIGUIENTE[muestra.estado]] })
+  }
+  if (!muestra.confirmacion_enviada)
+    opciones.push({ id: 'confirmacion', icono: 'mail_outline', label: 'Enviar confirmación', deshabilitada: Boolean(enviandoConfirmacion.value) })
+  return opciones
+}
+function accionPrincipalMuestra(muestra) {
+  return { id: 'formato', icono: muestra.estado_recepcion === 'pendiente' ? 'draw' : 'visibility',
+    label: muestra.estado_recepcion === 'pendiente' ? 'Recepción y firma' : 'Ver recepción' }
+}
+function ejecutarAccionMuestra(muestra, accion) {
+  if (accion === 'formato') abrirFormato(muestra)
+  if (accion === 'confirmacion') reintentarConfirmacion(muestra)
+  if (accion === 'aceptar') aceptar(muestra)
+  if (accion === 'rechazar') abrirRechazo(muestra)
+  if (accion === 'etapa') avanzarEtapa(muestra)
+  if (accion === 'resultados') router.push({ name: 'resultados', query: { muestra: muestra._id } })
+  if (accion === 'informe') router.push({ name: 'informes', query: { muestra: muestra._id } })
+}
 </script>
 
 <template>
@@ -233,7 +304,7 @@ const avanzarEtapa = async (muestra) => {
         icono="science"
       >
         <template #acciones>
-          <q-btn unelevated no-caps color="primary" icon="add" label="Registrar muestra" @click="abrirCreacion" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" icon="add" label="Registrar muestra" :disable="cargando || !opcionesSolicitud.length" @click="abrirCreacion()" />
         </template>
       </EncabezadoPagina>
 
@@ -243,72 +314,64 @@ const avanzarEtapa = async (muestra) => {
         <template #action><q-btn flat dense no-caps label="Reintentar" @click="cargar" /></template>
       </q-banner>
 
-      <TablaDatos :filas="muestras" :columnas="columnas" :cargando="cargando" mensaje-vacio="Aún no hay muestras registradas">
-        <template #body-cell-codigo="celda">
-          <q-td :props="celda"><span class="mono text-weight-bold text-primary">{{ celda.row.codigo }}</span></q-td>
-        </template>
+      <q-banner v-if="auth.puedeEditar && !cargando && !error && !opcionesSolicitud.length" dense class="bg-green-1 q-mb-md rounded-borders">
+        Para registrar una muestra, necesitas una solicitud aceptada sin cobro o con pago confirmado.
+        <template #action><q-btn flat no-caps color="primary" label="Ir a Solicitudes" :to="{ name: 'solicitudes' }" /></template>
+      </q-banner>
 
-        <template #body-cell-cantidad="celda">
-          <q-td :props="celda" class="text-right">
-            {{ celda.row.cantidad }} {{ celda.row.unidad }}
-            <span class="text-caption texto-suave">· {{ celda.row.tipo_fisico }}</span>
-          </q-td>
-        </template>
+      <section class="resumen-muestras" aria-label="Filtrar muestras por recepción">
+        <button v-for="filtro in filtrosRecepcion" :key="filtro.id" type="button"
+          class="resumen-muestras__filtro" :class="[`resumen-muestras__filtro--${filtro.id}`, { 'resumen-muestras__filtro--activo': filtroRecepcion === filtro.id }]"
+          :aria-pressed="filtroRecepcion === filtro.id" @click="filtroRecepcion = filtro.id">
+          <q-icon :name="filtro.icono" size="21px" />
+          <span class="resumen-muestras__texto"><strong>{{ filtro.label }}</strong><small>{{ filtro.detalle }}</small></span>
+          <span class="resumen-muestras__conteo">{{ conteoRecepcion[filtro.id] }}</span>
+        </button>
+      </section>
 
-        <template #body-cell-recepcion="celda">
-          <q-td :props="celda" class="text-center">
-            <q-badge
-              :color="celda.row.estado_recepcion === 'aceptada' ? 'positive' : celda.row.estado_recepcion === 'rechazada' ? 'negative' : 'grey-6'"
-              :label="RECEPCION_LABEL[celda.row.estado_recepcion] || celda.row.estado_recepcion"
-            />
-          </q-td>
-        </template>
-
-        <template #body-cell-estado="celda">
-          <q-td :props="celda" class="text-center">
-            <q-badge color="green-2" text-color="green-10" :label="celda.row.estado" />
-          </q-td>
-        </template>
-
-        <template #body-cell-acciones="celda">
-          <q-td :props="celda" class="text-right celda-acciones">
-            <q-btn flat dense no-caps color="primary" icon="draw" label="Recepción y firma" @click="abrirFormato(celda.row)" />
-            <q-btn v-if="!celda.row.confirmacion_enviada" flat dense round icon="mail_outline" color="primary"
-              aria-label="Enviar confirmación de registro" :loading="enviandoConfirmacion === celda.row._id"
-              :disable="Boolean(enviandoConfirmacion)" @click="reintentarConfirmacion(celda.row)">
-              <q-tooltip>Enviar confirmación de registro</q-tooltip>
-            </q-btn>
-            <FormatoInterno tipo="maestro" titulo="Listado maestro" :id="celda.row._id"/>
-            <FormatoInterno tipo="orden" titulo="Orden de servicios" :id="celda.row._id"/>
-            <template v-if="celda.row.estado_recepcion === 'pendiente'">
-              <q-btn flat dense round size="sm" icon="check" color="positive" class="action-secondary" @click="aceptar(celda.row)">
-                <q-tooltip>Aceptar recepción</q-tooltip>
-              </q-btn>
-              <q-btn flat dense round size="sm" icon="close" color="negative" class="action-secondary" @click="abrirRechazo(celda.row)">
-                <q-tooltip>Rechazar</q-tooltip>
-              </q-btn>
-            </template>
-            <template v-else>
-              <q-btn
-                v-if="ETAPA_SIGUIENTE[celda.row.estado]"
-                flat dense round size="sm" icon="arrow_forward" color="primary" class="action-secondary"
-                @click="avanzarEtapa(celda.row)"
-              >
-                <q-tooltip>Pasar a {{ ETAPA_LABEL[ETAPA_SIGUIENTE[celda.row.estado]] }}</q-tooltip>
-              </q-btn>
-              <template v-else>
-                <!-- Sin etapa siguiente: mismos botones que las demás filas, en gris y deshabilitados -->
-                <q-btn flat dense round size="sm" icon="check" color="grey-5" disable class="action-secondary">
-                  <q-tooltip>Recepción ya {{ celda.row.estado_recepcion }}</q-tooltip>
-                </q-btn>
-                <q-btn flat dense round size="sm" icon="close" color="grey-5" disable class="action-secondary">
-                  <q-tooltip>Recepción ya {{ celda.row.estado_recepcion }}</q-tooltip>
-                </q-btn>
-              </template>
-            </template>
-          </q-td>
-        </template>
-      </TablaDatos>
+      <section class="muestras-panel" aria-label="Inventario de muestras">
+        <div class="muestras-panel__barra">
+          <div><h2>Inventario</h2><p>{{ muestrasFiltradas.length }} {{ muestrasFiltradas.length === 1 ? 'muestra' : 'muestras' }} en esta vista</p></div>
+          <q-input v-model="busqueda" outlined dense clearable class="muestras-panel__buscar"
+            placeholder="Buscar código, muestra o cliente" aria-label="Buscar muestras">
+            <template #prepend><q-icon name="search" color="primary" /></template>
+          </q-input>
+        </div>
+        <div v-if="cargando" class="muestras-panel__vacio"><q-spinner color="primary" size="32px" /><span>Cargando muestras…</span></div>
+        <div v-else-if="!muestrasPagina.length" class="muestras-panel__vacio">
+          <q-icon name="inventory_2" size="40px" color="grey-5" />
+          <strong>{{ busqueda || filtroRecepcion !== 'todas' ? 'No hay muestras con este filtro' : 'Aún no hay muestras registradas' }}</strong>
+          <span>Prueba otra búsqueda o cambia el estado de recepción.</span>
+        </div>
+        <div v-else class="muestras-grid">
+          <article v-for="muestra in muestrasPagina" :key="muestra._id" class="muestra-card" :class="`muestra-card--${muestra.estado_recepcion || 'pendiente'}`">
+            <div class="muestra-card__cabecera">
+              <span class="muestra-card__codigo"><q-icon name="science" size="18px" /> {{ muestra.codigo }}</span>
+              <span class="muestra-card__recepcion" :class="`muestra-card__recepcion--${muestra.estado_recepcion || 'pendiente'}`">
+                <q-icon :name="muestra.estado_recepcion === 'aceptada' ? 'check_circle' : muestra.estado_recepcion === 'rechazada' ? 'cancel' : 'schedule'" size="16px" />
+                {{ RECEPCION_LABEL[muestra.estado_recepcion] || muestra.estado_recepcion }}
+              </span>
+            </div>
+            <h3>{{ muestra.nombre_muestra || 'Muestra sin nombre' }}</h3>
+            <p class="muestra-card__cliente"><q-icon name="person_outline" size="17px" /> {{ muestra.cliente_id?.nombre || 'Cliente sin identificar' }}</p>
+            <p v-if="muestra.descripcion" class="muestra-card__descripcion">{{ muestra.descripcion }}</p>
+            <div class="muestra-card__datos">
+              <div><span>Etapa de análisis</span><strong>{{ ETAPA_LABEL[muestra.estado] || muestra.estado || 'Sin etapa' }}</strong></div>
+              <div><span>Cantidad</span><strong>{{ muestra.cantidad }} {{ muestra.unidad }} · {{ TIPO_FISICO.find(t => t.value === muestra.tipo_fisico)?.label || muestra.tipo_fisico }}</strong></div>
+              <div><span>Registrada</span><strong>{{ formatDate(muestra.fecha_recepcion) }}</strong></div>
+            </div>
+            <div class="muestra-card__acciones">
+              <AccionesRegistro :principal="accionPrincipalMuestra(muestra)" :opciones="opcionesMuestra(muestra)"
+                @accion="ejecutarAccionMuestra(muestra, $event)" />
+              <FormatosMuestra :id="muestra._id" />
+            </div>
+          </article>
+        </div>
+        <div v-if="paginas > 1" class="muestras-panel__paginacion">
+          <span>Página {{ pagina }} de {{ paginas }}</span>
+          <q-pagination v-model="pagina" :max="paginas" color="primary" direction-links boundary-links />
+        </div>
+      </section>
     </div>
 
     <RecepcionDialog v-model="recepcionAbierta" :muestra="muestraParaFirma" />
@@ -376,7 +439,8 @@ const avanzarEtapa = async (muestra) => {
             <q-select
               v-model="formulario.parametros_ids"
               outlined hide-bottom-space multiple use-chips :options="opcionesParametro" emit-value map-options
-              label="Parámetros a analizar" hint="Opcional: se pueden asignar luego"
+              label="Parámetros a analizar *" hint="Revisa los ensayos antes de registrar la muestra"
+              :rules="[v => v.length > 0 || 'Selecciona al menos un ensayo']"
             >
               <template #prepend><q-icon name="tune" /></template>
             </q-select>
@@ -387,7 +451,7 @@ const avanzarEtapa = async (muestra) => {
 
           <q-card-actions align="right" class="q-px-md q-pb-md">
             <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-            <q-btn unelevated no-caps type="submit" color="primary" class="btn-ok" label="Registrar muestra" :loading="guardando" />
+            <q-btn v-if="auth.puedeEditar" unelevated no-caps type="submit" color="primary" class="btn-ok" label="Registrar muestra" :loading="guardando" />
           </q-card-actions>
         </q-form>
       </q-card>
@@ -416,7 +480,7 @@ const avanzarEtapa = async (muestra) => {
 
         <q-card-actions align="right" class="q-px-md q-pb-md">
           <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-          <q-btn unelevated no-caps color="negative" label="Confirmar rechazo" :loading="rechazando" :disable="!motivoRechazo.trim()" @click="confirmarRechazo" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="negative" label="Confirmar rechazo" :loading="rechazando" :disable="!motivoRechazo.trim()" @click="confirmarRechazo" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -453,11 +517,43 @@ const avanzarEtapa = async (muestra) => {
   }
 }
 
-// Columna de acciones: se ajusta al ancho de sus botones (sin saltar de línea),
-// así el borde de la celda cubre todos los botones y las líneas de la tabla
-// llegan hasta el final en lugar de cortarse.
-.celda-acciones {
-  width: 1%;
-  white-space: nowrap;
-}
+.resumen-muestras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.resumen-muestras__filtro { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 14px; border: 1px solid #dbe9dc; border-radius: 12px; background: #f6faf6; color: #315d3b; text-align: left; cursor: pointer; }
+.resumen-muestras__filtro--pendiente { background: #fff8e9; color: #9a650e; border-color: #f1dfb8; }
+.resumen-muestras__filtro--aceptada { background: #eaf6ec; color: #286d3b; border-color: #d0ead6; }
+.resumen-muestras__filtro--rechazada { background: #fff0f0; color: #a74347; border-color: #f2d3d5; }
+.resumen-muestras__filtro--activo { outline: 2px solid currentColor; outline-offset: -2px; }
+.resumen-muestras__texto { display: grid; min-width: 0; }
+.resumen-muestras__texto strong { font-size: 13px; }
+.resumen-muestras__texto small { font-size: 11px; opacity: .8; }
+.resumen-muestras__conteo { margin-left: auto; padding: 3px 9px; border-radius: 8px; background: #fff; font-weight: 700; }
+.muestras-panel { overflow: hidden; border: 1px solid #dbe9dc; border-radius: 16px; background: #fff; box-shadow: 0 9px 26px rgb(24 67 34 / 5%); }
+.muestras-panel__barra { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 20px; border-bottom: 1px solid #e4eee5; }
+.muestras-panel__barra h2 { margin: 0; color: #194e2a; font-size: 18px; line-height: 1.25; font-weight: 750; }
+.muestras-panel__barra p { margin: 3px 0 0; color: #617367; font-size: 13px; }
+.muestras-panel__buscar { width: min(100%, 360px); }
+.muestras-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; }
+.muestra-card { display: flex; flex-direction: column; min-width: 0; padding: 18px; border: 1px solid #dce9de; border-left: 4px solid #c98b1b; border-radius: 13px; box-shadow: 0 3px 12px rgb(18 63 31 / 4%); }
+.muestra-card--aceptada { border-left-color: #348a4a; }
+.muestra-card--rechazada { border-left-color: #bf5b5e; }
+.muestra-card__cabecera { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.muestra-card__codigo { display: inline-flex; align-items: center; gap: 5px; color: #26713a; font-weight: 750; font-size: 13px; }
+.muestra-card__recepcion { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: #fff5dc; color: #9a650e; font-size: 12px; font-weight: 700; }
+.muestra-card__recepcion--aceptada { background: #e5f4e9; color: #28713b; }
+.muestra-card__recepcion--rechazada { background: #fce9e9; color: #a74347; }
+.muestra-card h3 { margin: 15px 0 5px; color: #193422; font-size: 18px; line-height: 1.3; font-weight: 750; overflow-wrap: anywhere; }
+.muestra-card__cliente { display: flex; align-items: center; gap: 5px; margin: 0; color: #52675a; font-size: 13px; }
+.muestra-card__descripcion { margin: 13px 0 0; color: #44594b; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.muestra-card__datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; padding: 13px 0; border-top: 1px solid #e8f0e9; }
+.muestra-card__datos div { display: grid; gap: 3px; min-width: 0; }
+.muestra-card__datos span { color: #6b7e70; font-size: 11px; }
+.muestra-card__datos strong { color: #304738; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.muestra-card__acciones { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid #e8f0e9; }
+.muestra-card__acciones :deep(.acciones-registro) { width: auto; gap: 5px; }
+.muestra-card__acciones :deep(.acciones-registro__principal) { margin-right: 4px; }
+.muestras-panel__vacio { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 9px; min-height: 230px; padding: 25px; color: #64766a; text-align: center; }
+.muestras-panel__paginacion { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 20px; border-top: 1px solid #e4eee5; }
+@media (max-width: 1100px) { .muestras-grid { grid-template-columns: 1fr; } }
+@media (max-width: 750px) { .resumen-muestras { grid-template-columns: repeat(2, minmax(0, 1fr)); } .muestra-card__datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .resumen-muestras { grid-template-columns: 1fr 1fr; } .resumen-muestras__filtro { padding: 10px; gap: 5px; } .resumen-muestras__texto small { display: none; } .muestras-grid { padding: 9px; } .muestra-card { padding: 14px; } }
 </style>

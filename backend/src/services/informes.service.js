@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
-import AnalisisMuestra from '../models/AnalisisMuestra.js';
+import Analisis from '../models/AnalisisMuestra.js';
+import { generarInformePdf } from './informe-pdf.js';
+import { enviarCorreo, enlace } from './correo.service.js';
 import Informe from '../models/Informe.js';
 import Muestra from '../models/Muestra.js';
 import { generarNumeroInforme } from './secuencias.service.js';
@@ -38,37 +40,46 @@ async function listar({ q, estado }) {
 async function generar(muestraId, usuario) {
   validarId(muestraId);
 
-  const muestra = await Muestra.findOne({ _id: muestraId, eliminado: false });
-  if (!muestra) throw httpError(404, 'Muestra no encontrada');
+  // Serializa la asignación de versiones de esta muestra y guarda los resultados del mismo corte.
+  const id = await mongoose.connection.transaction(async session => {
+    const muestra = await Muestra.findOneAndUpdate({ _id: muestraId, eliminado: false },
+      { $inc: { __v: 1 } }, { session, new: true });
+    if (!muestra) throw httpError(404, 'Muestra no encontrada');
 
-  if (muestra.estado !== 'resultados_validados') {
-    throw httpError(400, 'La muestra debe tener los resultados validados para generar el informe');
-  }
+    if (muestra.estado !== 'resultados_validados') {
+      throw httpError(400, 'La muestra debe tener los resultados validados para generar el informe');
+    }
 
-  const [totalAnalisis, analisisSinValidar] = await Promise.all([
-    AnalisisMuestra.countDocuments({ muestra_id: muestra._id }),
-    AnalisisMuestra.countDocuments({ muestra_id: muestra._id, estado: { $ne: 'validado' } })
-  ]);
-  if (totalAnalisis === 0) throw httpError(400, 'La muestra no tiene análisis para incluir en el informe');
-  if (analisisSinValidar > 0) throw httpError(400, 'La muestra todavía tiene análisis sin validar');
+    const [totalAnalisis, analisisSinValidar] = await Promise.all([
+      Analisis.countDocuments({ muestra_id: muestra._id }).session(session),
+      Analisis.countDocuments({ muestra_id: muestra._id, estado: { $ne: 'validado' } }).session(session)
+    ]);
+    if (totalAnalisis === 0) throw httpError(400, 'La muestra no tiene análisis para incluir en el informe');
+    if (analisisSinValidar > 0) throw httpError(400, 'La muestra todavía tiene análisis sin validar');
 
-  const anterior = await Informe.findOne({ muestra_id: muestra._id, eliminado: false }).sort({ version: -1 });
+    const anterior = await Informe.findOne({ muestra_id: muestra._id, eliminado: false }).sort({ version: -1 }).session(session);
 
-  const informe = await Informe.create({
-    muestra_id: muestra._id,
-    numero_informe: await generarNumeroInforme(),
-    estado: 'generado',
-    version: anterior ? anterior.version + 1 : 1,
-    regenerado_de: anterior?._id || null,
-    generado_por: usuario?.nombre || null,
-    fecha_generacion: new Date()
+    const informe = new Informe({
+      muestra_id: muestra._id,
+      numero_informe: await generarNumeroInforme(),
+      estado: 'generado',
+      version: anterior ? anterior.version + 1 : 1,
+      regenerado_de: anterior?._id || null,
+      generado_por: usuario?.nombre || null,
+      fecha_generacion: new Date()
+    });
+
+    const resultados = await Analisis.find({ muestra_id: muestraId }).populate('parametro_id', 'nombre').sort({ _id: 1 }).session(session);
+    informe.pdf = await generarInformePdf(informe, muestra, resultados);
+    await informe.save({ session });
+    return informe._id;
   });
-
+  const informe = await Informe.findById(id);
   return conRelaciones(informe);
 }
 
 /**
- * Cambia el estado: generado -> disponible -> enviado (envío simulado, RNF-019).
+ * Cambia el estado: generado -> disponible -> enviado (enlace por correo, RNF-019).
  * Al pasar a "disponible" se registra un evento público de cierre (RF-081).
  */
 async function cambiarEstado(id, { estado }, usuario) {
@@ -80,6 +91,18 @@ async function cambiarEstado(id, { estado }, usuario) {
   const orden = ['borrador', 'generado', 'disponible', 'enviado'];
   if (!orden.includes(estado)) throw httpError(400, 'Estado no válido');
 
+  if (estado === informe.estado) return conRelaciones(informe);
+  if (orden.indexOf(estado) !== orden.indexOf(informe.estado) + 1)
+    throw httpError(409, 'Avanza el informe una etapa a la vez.');
+  if (!await Informe.exists({ _id: id, pdf: { $type: 'binData' } }))
+    throw httpError(409, 'Este informe histórico requiere una nueva versión con PDF.');
+  if (estado === 'enviado') {
+    const muestra = await Muestra.findOne({ _id: informe.muestra_id, eliminado: false }).populate('cliente_id', 'email');
+    if (!muestra?.cliente_id?.email || !muestra.codigo_seguimiento)
+      throw httpError(409, 'Completa el correo y el código de seguimiento de esta muestra.');
+    await enviarCorreo(muestra.cliente_id.email, 'LABFICAT · Informe disponible ' + informe.numero_informe,
+      'Consulta el estado de tu informe en ' + enlace('seguimiento', muestra.codigo_seguimiento));
+  }
   informe.estado = estado;
   if (estado === 'disponible') {
     informe.fecha_disponibilidad = new Date();
@@ -94,6 +117,13 @@ async function cambiarEstado(id, { estado }, usuario) {
 
   await informe.save();
   return conRelaciones(informe);
+}
+
+export async function descargar(id) {
+  validarId(id);
+  const informe = await Informe.findOne({ _id: id, eliminado: false }).select('+pdf');
+  if (!informe?.pdf) throw httpError(404, 'Esta versión histórica no tiene PDF archivado. Genera una nueva versión desde resultados validados.');
+  return informe.pdf;
 }
 
 export { listar, generar, cambiarEstado };

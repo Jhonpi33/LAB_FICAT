@@ -25,6 +25,7 @@ const slotsReenviados = computed(() =>
 
 <template>
   <q-table
+    v-aparecer="45"
     :rows="filas"
     :columns="columnas"
     :row-key="filaClave"
@@ -37,21 +38,19 @@ const slotsReenviados = computed(() =>
     rows-per-page-label="Registros por página"
     flat
     bordered
-    class="tabla-datos my-sticky-header-table"
+    class="tabla-datos my-sticky-header-table superficie-bandeja"
   >
     <template #top>
-      <div class="row full-width items-center q-col-gutter-sm">
-        <div class="col-12 col-sm-5">
-          <q-input v-model="busqueda" dense outlined clearable debounce="300" placeholder="Buscar...">
+      <div class="tabla-barra barra-bandeja">
+        <div class="tabla-buscador">
+          <q-input v-model="busqueda" dense outlined clearable debounce="300" placeholder="Buscar registros…" aria-label="Buscar registros">
             <template #prepend>
               <q-icon name="search" />
             </template>
           </q-input>
         </div>
 
-        <q-space class="gt-xs" />
-
-        <div class="col-12 col-sm-auto">
+        <div v-if="$slots['acciones-tabla']" class="tabla-acciones">
           <slot name="acciones-tabla" />
         </div>
       </div>
@@ -63,7 +62,7 @@ const slotsReenviados = computed(() =>
 
     <template #no-data>
       <div class="full-width column flex-center q-py-xl">
-        <q-icon name="inbox" size="64px" color="grey-4" class="q-mb-sm" />
+        <q-icon name="inbox" size="56px" color="grey-4" class="q-mb-sm" />
         <span class="empty-title">{{ mensajeVacio }}</span>
       </div>
     </template>
@@ -72,7 +71,28 @@ const slotsReenviados = computed(() =>
 
 <style scoped lang="scss">
 .tabla-datos {
-  border-radius: 8px;
+  height: auto;
+  max-height: max(360px, 64vh);
+  :deep(.q-table__top) { padding: 0; }
+  :deep(thead tr:first-child th) {
+    height: 44px;
+    color: #36593b;
+    background: #f1f8f1;
+    border-bottom-color: var(--bandeja-borde);
+  }
+  :deep(tbody td) { height: 54px; border-color: #eaf2ea; }
+  :deep(tbody .q-badge) { border-radius: 999px; padding: 4px 9px; font-weight: 600; }
+  :deep(.q-table__bottom) { gap: 6px; background: #f9fcf9; color: #526455; }
+  :deep(.q-table__bottom--nodata) { background: #fff; }
+}
+.tabla-barra {
+  display: flex; align-items: center; flex-wrap: wrap;
+  width: 100%; gap: 12px; padding: 14px 16px;
+}
+.tabla-buscador { flex: 1 1 240px; min-width: 0; max-width: 420px; }
+.tabla-acciones { flex: 1 1 auto; }
+@media (max-width: 700px) {
+  .tabla-buscador { max-width: none; }
 }
 
 /* Centra encabezados y celdas de todas las tablas que usan este componente.

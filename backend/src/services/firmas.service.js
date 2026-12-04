@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import sharp from 'sharp';
+import { validarFirma } from './oferta-pdf.js';
 import Firma, { FirmaMuestra } from '../models/FirmaSolicitud.js';
 import Solicitud from '../models/Solicitud.js';
 import Muestra from '../models/Muestra.js';
@@ -44,6 +44,8 @@ export async function preparar(id, receptor, tipo = 'solicitud') {
     },
     excedeFormato: muestras.length > 5,
     estado: actual?.firmada ? 'firmada' : actual?.enviada || actual?.vence > new Date() ? 'pendiente' : actual?.formulario ? 'borrador' : 'nuevo',
+    revision: actual?.__v,
+    receptorFirmo: Boolean(actual?.receptorFirmo),
     tienePdf: Boolean(actual?.formulario || actual?.firmada),
     copiaEnviada: actual?.copiaEnviada
   };
@@ -57,10 +59,12 @@ export async function guardar(id, datos, tipo = 'solicitud') {
     if (formulario.muestras.length !== 1) throw httpError(400, 'Este formato corresponde a una sola muestra.');
     formulario.muestras[0].codigo = muestra.codigo;
   }
-  const borrador = await generarRecepcion(cliente, formulario);
+  if (!formulario.recibe) throw httpError(400, 'Indica quién recibe la muestra.');
+  const imagen = await validarFirma(datos.firmaRecibe);
+  const borrador = await incorporarFirma(await generarRecepcion(cliente, formulario), imagen, true);
   try {
     await modelo.findOneAndUpdate({ ...filtro, firmada: null, enviada: null, token: null }, {
-      $set: { solicitud: solicitud._id, cliente: cliente.nombre, correo: cliente.email, formulario, borrador },
+      $set: { solicitud: solicitud._id, cliente: cliente.nombre, correo: cliente.email, receptorFirmo: true, formulario, borrador },
       $inc: { __v: 1 }
     }, { upsert: true });
   } catch (error) {
@@ -90,6 +94,8 @@ export async function solicitarFirma(id, tipo = 'solicitud') {
   comprobarCorreo();
   const firma = await modelo.findOne(filtro).select('+token');
   if (!firma?.borrador && !firma?.pdf) throw httpError(409, 'Primero guarda el formulario de recepción.');
+  if (!firma.firmada && !firma.enviada && !firma.receptorFirmo)
+    throw httpError(409, 'Guarda el formulario con la firma de quien recibe antes de enviarlo.');
   const token = nuevoToken();
   const hash = huella(token);
   const ahora = new Date();
@@ -141,19 +147,22 @@ export async function consultarFirma(token) {
 }
 
 export async function firmar(token, datos) {
-  const firma = await consultarFirma(token);
+  return completarFirma(await consultarFirma(token), datos, filtroPendiente(token));
+}
+
+export async function firmaPresencial(id, tipo, datos) {
+  const { modelo, filtro } = await contexto(id, tipo);
+  const firma = await modelo.findOne({ ...filtro, receptorFirmo: true, __v: datos.revision, firmada: null });
+  if (!Number.isInteger(datos.revision) || !firma) throw httpError(409, 'Guarda y revisa la versión actual antes de firmar.');
+  return completarFirma(firma, datos, { __v: datos.revision, firmada: null });
+}
+
+async function completarFirma(firma, datos, filtro) {
   if (datos.acepto !== true || typeof datos.imagen !== 'string' || datos.imagen.length > 1340000)
     throw httpError(400, 'Adjunta una imagen de hasta 1 MB y confirma el documento.');
-  let imagen;
-  try {
-    const entrada = sharp(Buffer.from(datos.imagen, 'base64'), { limitInputPixels: 12000000 });
-    if (!['png', 'jpeg'].includes((await entrada.metadata()).format)) throw new Error('Formato no admitido');
-    imagen = await entrada.rotate().resize({ width: 850, height: 400, fit: 'inside', withoutEnlargement: true }).png().toBuffer();
-  } catch {
-    throw httpError(400, 'Selecciona una imagen PNG o JPG válida.');
-  }
+  const imagen = await validarFirma(datos.imagen);
   const pdf = await incorporarFirma(firma.borrador, imagen);
-  const guardada = await firma.constructor.findOneAndUpdate({ _id: firma._id, ...filtroPendiente(token) },
+  const guardada = await firma.constructor.findOneAndUpdate({ _id: firma._id, ...filtro },
     { $set: { firmada: new Date(), pdf }, $unset: { token: 1 }, $inc: { __v: 1 } }, { new: true });
   if (!guardada) throw httpError(409, 'Este enlace ya no está disponible.');
   try {

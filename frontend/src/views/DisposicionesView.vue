@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
 /**
  * /views/DisposicionesView.vue
  * Salida final de la muestra (RF-086 a RF-093): devolución al cliente o
@@ -102,7 +104,7 @@ const guardar = async () => {
         icono="archive"
       >
         <template #acciones>
-          <q-btn unelevated no-caps color="primary" icon="add" label="Registrar disposición" @click="abrirCreacion" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" icon="add" label="Registrar disposición" @click="abrirCreacion" />
         </template>
       </EncabezadoPagina>
 
@@ -176,7 +178,7 @@ const guardar = async () => {
 
         <q-card-actions align="right" class="q-px-md q-pb-md">
           <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-          <q-btn unelevated no-caps color="primary" label="Registrar" :loading="guardando" @click="guardar" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" label="Registrar" :loading="guardando" @click="guardar" />
         </q-card-actions>
       </q-card>
     </q-dialog>

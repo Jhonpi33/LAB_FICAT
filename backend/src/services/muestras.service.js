@@ -3,6 +3,7 @@ import Muestra from '../models/Muestra.js';
 import Solicitud from '../models/Solicitud.js';
 import AnalisisMuestra from '../models/AnalisisMuestra.js';
 import Cliente from '../models/Cliente.js';
+import ParametroAnalisis from '../models/ParametroAnalisis.js';
 import { enviarCorreo, enlace } from './correo.service.js';
 import { generarCodigoMuestra, generarCodigoSeguimiento } from './secuencias.service.js';
 import { registrarEvento } from './eventos.service.js';
@@ -46,6 +47,16 @@ async function crear(data, usuario) {
 
   const solicitud = await Solicitud.findOne({ _id: data.solicitud_id, eliminado: false });
   if (!solicitud) throw httpError(404, 'Solicitud no encontrada');
+  const habilitada = solicitud.estado === 'pagada'
+    || (solicitud.estado === 'aceptada' && !solicitud.requiere_pago);
+  if (!habilitada) {
+    throw httpError(409, 'Para registrar una muestra, la solicitud debe estar aceptada sin cobro o tener el pago confirmado.');
+  }
+  const parametros = [...new Set(data.parametros_ids || [])];
+  if (!parametros.length) throw httpError(400, 'Selecciona al menos un ensayo para la muestra.');
+  if (await ParametroAnalisis.countDocuments({ _id: { $in: parametros }, activo: true, eliminado: false }) !== parametros.length)
+    throw httpError(400, 'Selecciona ensayos activos del catálogo.');
+
 
   // Código interno automático (RF-026/027) y código público impredecible (RF-075).
   const codigo = await generarCodigoMuestra();
@@ -58,7 +69,7 @@ async function crear(data, usuario) {
     tipo_fisico: data.tipo_fisico,
     cantidad: Number(data.cantidad),
     unidad: data.unidad,
-    parametros_ids: data.parametros_ids || [],
+    parametros_ids: parametros,
     verificacion_fisica: Boolean(data.verificacion_fisica),
     estado_recepcion: 'pendiente',
     codigo,
@@ -172,6 +183,7 @@ async function avanzarEtapa(id, { etapa }, usuario) {
 
   const idxActual = ETAPAS.indexOf(muestra.estado);
   const idxNueva = ETAPAS.indexOf(etapa);
+  if (muestra.estado_recepcion !== 'aceptada') throw httpError(409, 'Acepta la recepción de la muestra antes de avanzar.');
 
   if (idxActual < 0) throw httpError(400, 'La muestra no está en una etapa activa');
   if (idxNueva !== idxActual + 1) throw httpError(400, 'La etapa debe avanzar de una en una');
@@ -188,11 +200,11 @@ async function avanzarEtapa(id, { etapa }, usuario) {
   }
 
   if (etapa === 'resultados_validados') {
-    const total = await AnalisisMuestra.countDocuments({ muestra_id: muestra._id });
-    if (total === 0) throw httpError(400, 'La muestra debe tener al menos un análisis registrado antes de validar resultados');
-
-    const pendientes = await AnalisisMuestra.countDocuments({ muestra_id: muestra._id, estado: { $ne: 'validado' } });
-    if (pendientes > 0) throw httpError(400, 'Hay análisis sin validar: primero valida todos los resultados');
+    const analisis = await AnalisisMuestra.find({ muestra_id: muestra._id }).select('parametro_id estado').lean();
+    const validados = new Set(analisis.filter(item => item.estado === 'validado').map(item => String(item.parametro_id)));
+    if (!analisis.length || analisis.some(item => item.estado !== 'validado')
+      || muestra.parametros_ids.some(id => !validados.has(String(id))))
+      throw httpError(400, 'Registra y valida todos los ensayos de la muestra antes de cerrar los resultados.');
   }
 
   const estadoAnterior = muestra.estado;

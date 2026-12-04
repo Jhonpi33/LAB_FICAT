@@ -2,13 +2,12 @@
 /**
  * /views/EncuestaView.vue
  * Encuesta pública de satisfacción vinculada a una muestra (por código).
- * En esta fase el envío es simulado (servicio mock).
  */
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { enviarEncuesta } from '@/services/seguimiento'
-import logo from '@/assets/logo.svg'
+import logo from '@/assets/logo-labficat.png'
 
 const route = useRoute()
 const codigo = ref(route.params.codigo || '')
@@ -45,9 +44,9 @@ const enviar = async () => {
       </router-link>
     </div>
 
-    <section class="public-container q-card tarjeta panel">
-      <span class="brand-mark">S</span>
-      <div class="text-overline q-mt-lg text-primary">Servicio de laboratorio</div>
+    <section v-aparecer class="public-container q-card tarjeta superficie-bandeja panel">
+      <div class="q-mb-md"><span class="brand-mark"><q-icon name="rate_review" aria-hidden="true" /></span></div>
+      <div class="etiqueta-bandeja">Servicio de laboratorio</div>
       <h1>¿Cómo fue tu experiencia?</h1>
       <p class="muted">
         Tu opinión nos ayuda a mejorar el servicio.
@@ -56,6 +55,9 @@ const enviar = async () => {
 
       <q-banner v-if="sent" class="status-success q-mb-md" rounded aria-live="polite">
         Gracias por compartir tu opinión.
+        <template #action>
+          <q-btn flat no-caps color="primary" label="Volver al seguimiento" :to="{ name: 'seguimiento-codigo', params: { codigo } }" />
+        </template>
       </q-banner>
 
       <q-banner v-if="error" class="status-danger q-mb-md" rounded aria-live="polite">
@@ -69,7 +71,7 @@ const enviar = async () => {
 
       <q-input v-model="comments" type="textarea" outlined label="Comentarios (opcional)" rows="4" :disable="sent" />
 
-      <q-btn class="btn-primary q-mt-lg" label="Enviar opinión" icon="send" :disable="!score || sent" :loading="enviando" @click="enviar" />
+      <q-btn class="btn-primary accion-bandeja q-mt-lg" no-caps label="Enviar opinión" icon="send" :disable="!score || sent" :loading="enviando" @click="enviar" />
     </section>
   </main>
 </template>

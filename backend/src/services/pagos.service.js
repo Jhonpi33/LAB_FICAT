@@ -4,7 +4,6 @@ import Cotizacion from '../models/Cotizacion.js';
 import Solicitud from '../models/Solicitud.js';
 import Oferta from '../models/Oferta.js';
 import CorreoOferta from '../models/CorreoOferta.js';
-import { generarReferenciaPago } from './secuencias.service.js';
 import { httpError } from '../utils/responses.js';
 
 const ESTADOS = ['pendiente', 'confirmado', 'fallido'];
@@ -50,7 +49,7 @@ async function listar({ q, estado }) {
 /**
  * Registra un pago SIMULADO (RNF-018) para una cotización aceptada (RF-010).
  */
-async function crear({ cotizacion_id }) {
+async function crear({ cotizacion_id, referencia }) {
   validarId(cotizacion_id);
 
   const cotizacion = await Cotizacion.findOne({ _id: cotizacion_id, eliminado: false });
@@ -60,16 +59,29 @@ async function crear({ cotizacion_id }) {
     throw httpError(400, 'La cotización debe estar aceptada para registrar el pago');
   }
 
+  const oferta = await Oferta.findOne({ cotizacion: cotizacion_id }).select('firmada solicitud');
+  if (!await Solicitud.exists({ _id: cotizacion.solicitud_id, requiere_pago: true, estado: 'aceptada', eliminado: false }))
+    throw httpError(409, 'El cupón requiere una solicitud aceptada con cobro.');
+  if (oferta && !oferta.firmada) throw httpError(409, 'El cupón requiere una oferta firmada.');
+  if (typeof referencia !== 'string' || !/^[A-Z0-9][A-Z0-9._/-]{0,59}$/i.test(referencia.trim()))
+    throw httpError(400, 'Ingresa la referencia individual emitida por Producción (hasta 60 caracteres).');
   const existente = await Pago.findOne({ cotizacion_id, eliminado: false, estado: { $in: ['pendiente', 'confirmado'] } });
   if (existente) throw httpError(409, 'Ya existe un pago para esta cotización');
 
-  const pago = await Pago.create({
-    cotizacion_id: cotizacion._id,
-    solicitud_id: cotizacion.solicitud_id,
-    referencia: await generarReferenciaPago(),
-    monto: Number(cotizacion.total),
-    metodo: 'simulado'
-  });
+  let pago;
+  try {
+    pago = await Pago.create({
+      cotizacion_id: cotizacion._id,
+      solicitud_id: cotizacion.solicitud_id,
+      referencia: referencia.trim().toUpperCase(),
+      cotizacion_activa: cotizacion._id,
+      monto: Number(cotizacion.total),
+      metodo: 'simulado'
+    });
+  } catch (error) {
+    if (error.code === 11000) throw httpError(409, 'El cupón o la cotización ya tienen un pago asociado.');
+    throw error;
+  }
 
   return conRelaciones(pago);
 }
@@ -83,13 +95,15 @@ async function cambiarEstado(id, estado) {
 
   if (!['confirmado', 'fallido'].includes(estado)) throw httpError(400, 'Estado no válido');
 
-  const pago = await Pago.findOne({ _id: id, eliminado: false });
-  if (!pago) throw httpError(404, 'Pago no encontrado');
-
-  pago.estado = estado;
-  pago.fecha_confirmacion = estado === 'confirmado' ? new Date() : null;
-
+  let pago;
   await mongoose.connection.transaction(async session => {
+    pago = await Pago.findOne({ _id: id, eliminado: false }).session(session);
+    if (!pago) throw httpError(404, 'Pago no encontrado');
+    if (pago.estado === estado) return;
+    if (pago.estado !== 'pendiente') throw httpError(409, 'El pago ya tiene una decisión registrada.');
+    pago.estado = estado;
+    if (estado === 'fallido') pago.cotizacion_activa = undefined;
+    if (estado === 'confirmado') pago.fecha_confirmacion = new Date();
     await pago.save({ session });
     if (estado === 'confirmado') {
       await Solicitud.updateOne({ _id: pago.solicitud_id }, { $set: { estado: 'pagada' } }, { session });

@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/store/Auth'
+const auth = useAuthStore()
 /**
  * /views/ClientesView.vue
  * CRUD de clientes (internos y externos) del laboratorio.
@@ -7,6 +9,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
+import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, post, put } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
@@ -195,7 +198,7 @@ const guardar = async () => {
         icono="groups"
       >
         <template #acciones>
-          <q-btn unelevated no-caps color="primary" icon="person_add" label="Nuevo cliente" @click="abrirCreacion" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" icon="person_add" label="Nuevo cliente" @click="abrirCreacion" />
         </template>
       </EncabezadoPagina>
 
@@ -224,9 +227,7 @@ const guardar = async () => {
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <q-btn flat dense round size="sm" icon="edit" color="primary" class="action-secondary" @click="abrirEdicion(celda.row)">
-              <q-tooltip>Editar</q-tooltip>
-            </q-btn>
+            <AccionesRegistro compacto :principal="{ id: 'editar', icono: 'edit', label: 'Editar' }" @accion="abrirEdicion(celda.row)" />
           </q-td>
         </template>
       </TablaDatos>
@@ -337,7 +338,7 @@ const guardar = async () => {
 
           <q-card-actions align="right" class="q-px-md q-pb-md">
             <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
-            <q-btn
+            <q-btn v-if="auth.puedeEditar"
               unelevated no-caps type="submit" color="primary" class="btn-ok"
               :label="esEdicion ? 'Guardar cambios' : 'Registrar cliente'"
               :loading="guardando"
