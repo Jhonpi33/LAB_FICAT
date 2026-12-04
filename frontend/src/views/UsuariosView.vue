@@ -193,7 +193,7 @@ const cambiarEstado = async (usuario) => {
         </template>
         <template #body-cell-activo="celda">
           <q-td :props="celda" class="text-center">
-            <q-badge :color="celda.row.activo ? 'positive' : 'grey-6'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
+            <q-badge :color="celda.row.activo ? 'positive' : 'negative'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
           </q-td>
         </template>
 
@@ -209,7 +209,7 @@ const cambiarEstado = async (usuario) => {
             <q-btn
               flat dense round size="sm" class="action-secondary"
               :icon="celda.row.activo ? 'toggle_on' : 'toggle_off'"
-              :color="celda.row.activo ? 'negative' : 'positive'"
+              :color="celda.row.activo ? 'positive' : 'negative'"
               @click="cambiarEstado(celda.row)"
             >
               <q-tooltip>{{ celda.row.activo ? 'Desactivar' : 'Activar' }}</q-tooltip>
@@ -320,3 +320,57 @@ const cambiarEstado = async (usuario) => {
     </q-dialog>
   </q-page>
 </template>
+
+<style scoped lang="scss">
+@media (max-width: 768px) {
+  :deep(.q-table) {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  :deep(.q-table) {
+    font-size: 12px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 6px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  :deep(.q-table) {
+    font-size: 11.5px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 5px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 300px) {
+  :deep(.q-table) {
+    font-size: 11px;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+</style>

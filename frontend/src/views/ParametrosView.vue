@@ -145,7 +145,7 @@ const cambiarActivo = async (parametro) => {
       <TablaDatos :filas="parametros" :columnas="columnas" :cargando="cargando" mensaje-vacio="Aún no hay parámetros registrados">
         <template #body-cell-activo="celda">
           <q-td :props="celda" class="text-center">
-            <q-badge :color="celda.row.activo ? 'positive' : 'grey-6'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
+            <q-badge :color="celda.row.activo ? 'positive' : 'negative'" :label="celda.row.activo ? 'Activo' : 'Inactivo'" />
           </q-td>
         </template>
 
@@ -157,7 +157,7 @@ const cambiarActivo = async (parametro) => {
             <q-btn
               flat dense round size="sm" class="action-secondary"
               :icon="celda.row.activo ? 'toggle_on' : 'toggle_off'"
-              :color="celda.row.activo ? 'negative' : 'positive'"
+              :color="celda.row.activo ? 'positive' : 'negative'"
               @click="cambiarActivo(celda.row)"
             >
               <q-tooltip>{{ celda.row.activo ? 'Desactivar' : 'Activar' }}</q-tooltip>
@@ -240,10 +240,62 @@ const cambiarActivo = async (parametro) => {
     grid-template-columns: 7fr 5fr;
     gap: 16px;
     align-items: start;
+  }
+}
 
-    @media (max-width: 600px) {
-      grid-template-columns: 1fr;
-    }
+@media (max-width: 768px) {
+  :deep(.q-table) {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .form-dialog__fila {
+    grid-template-columns: 1fr;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  :deep(.q-table) {
+    font-size: 12px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 6px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  :deep(.q-table) {
+    font-size: 11.5px;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 5px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 300px) {
+  :deep(.q-table) {
+    font-size: 11px;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    padding: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 </style>

@@ -391,14 +391,6 @@ const iniciales = computed(() => {
                 <q-icon v-if="opcion.badge" name="circle" size="7px" color="negative" />
               </button>
             </div>
-
-            <div class="megamenu__entorno">
-              <q-icon name="school" size="18px" />
-              <div>
-                <div class="megamenu__entorno-titulo">Entorno académico de pruebas</div>
-                <div class="megamenu__entorno-sub">LABFICAT · v1.0.0 · SENA</div>
-              </div>
-            </div>
           </div>
         </nav>
       </Transition>
@@ -669,9 +661,9 @@ const iniciales = computed(() => {
 
   // Cada fila se reparte el sobrante: ninguna fila queda con hueco al final.
   &__opciones {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     flex: 1 1 auto;
-    flex-wrap: wrap;
     gap: 4px 6px;
     min-width: 0;
   }
@@ -729,33 +721,6 @@ const iniciales = computed(() => {
     }
   }
 
-  // Columna derecha: ancho fijo y alto igual al de las filas de opciones.
-  &__entorno {
-    display: flex;
-    flex: 0 0 250px;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 8px;
-    align-self: stretch;
-    padding: 12px 14px;
-    border-radius: 14px;
-    background: #f0f7f0;
-    border: 1px solid #dbe7dc;
-    color: #2e7d32;
-  }
-
-  &__entorno-titulo {
-    font-size: 12.5px;
-    font-weight: 800;
-    color: #1b5e20;
-    line-height: 1.3;
-  }
-
-  &__entorno-sub {
-    font-size: 11px;
-    color: #7d8a80;
-  }
 }
 
 // --- Cortina: el menú baja desde la cabecera cubriendo todo el ancho -------------
@@ -817,33 +782,6 @@ const iniciales = computed(() => {
   }
 }
 
-@media (max-width: 720px) {
-  .megamenu__inner {
-    flex-direction: column;
-    max-height: calc(100vh - 80px);
-    overflow-y: auto;
-  }
-
-  .megamenu__opciones {
-    flex: none;
-  }
-
-  .megamenu__enlace {
-    flex-basis: calc(50% - 3px);
-  }
-
-  .megamenu__entorno {
-    flex: none;
-    width: 100%;
-  }
-}
-
-@media (max-width: 480px) {
-  .megamenu__enlace {
-    flex-basis: 100%;
-  }
-}
-
 // --- Pie de página ------------------------------------------------------------------
 .pie {
   background: rgba(255, 255, 255, 0.9);
@@ -889,7 +827,67 @@ const iniciales = computed(() => {
   color: #c2cbc3;
 }
 
+@media (max-width: 768px) {
+
+  .menu-notificaciones__item {
+    padding: 10px 14px;
+  }
+
+  .menu-notificaciones__item :deep(.q-avatar) {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .cabecera :deep(.q-toolbar) {
+    min-height: 60px;
+    padding-inline: 12px;
+  }
+
+  .titulo-cabecera {
+    min-width: 0;
+  }
+
+  .seccion-cabecera {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .megamenu__inner {
+    flex-direction: column;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+  }
+
+  .megamenu__opciones {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 600px) {
+
+  .menu-notificaciones {
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px) !important;
+  }
+
+  .menu-notificaciones__item {
+    padding: 10px 12px;
+  }
+
+  .menu-notificaciones__item :deep(.q-avatar) {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .menu-notificaciones__item :deep(.q-badge) {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+
   .seccion-cabecera {
     font-size: 0.82rem;
   }
@@ -907,4 +905,164 @@ const iniciales = computed(() => {
     max-width: 78vw;
   }
 }
+
+@media (max-width: 480px) {
+
+  .menu-notificaciones__item {
+    padding: 10px;
+  }
+
+  .menu-notificaciones__item :deep(.q-avatar) {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  .menu-notificaciones__item :deep(.q-badge) {
+    font-size: 9.5px;
+    padding: 3px 5px;
+  }
+
+  .megamenu__opciones {
+    grid-template-columns: 1fr;
+  }
+
+  .cabecera :deep(.q-toolbar) {
+    min-height: 56px;
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+
+  .menu-notificaciones__item {
+    padding: 9px 8px;
+  }
+
+  .menu-notificaciones__item :deep(.q-avatar) {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .menu-notificaciones__item :deep(.q-badge) {
+    font-size: 9px;
+    padding: 3px 5px;
+  }
+
+  .cabecera :deep(.q-toolbar) {
+    padding-inline: 8px;
+  }
+
+  .cabecera :deep(.q-btn.q-mr-sm) {
+    margin-right: 2px;
+  }
+
+  .marca-cabecera {
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
+  }
+
+  .seccion-cabecera {
+    font-size: 0.8rem;
+  }
+
+  .menu-notificaciones {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  .pie {
+    padding: 8px 10px;
+  }
+
+  .pie__izq {
+    min-width: 0;
+  }
+
+  .pie__izq span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pie__der {
+    width: 100%;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .pie__item {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 300px) {
+
+  .menu-notificaciones__item {
+    padding: 8px;
+  }
+
+  .menu-notificaciones__item :deep(.q-avatar) {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  .menu-notificaciones__item :deep(.q-badge) {
+    font-size: 9px;
+    padding: 2px 4px;
+  }
+
+  .menu-notificaciones__mensaje {
+    font-size: 11px;
+  }
+
+  :global(body) {
+    min-width: 0;
+  }
+
+  :global(html) {
+    overflow-x: clip;
+  }
+
+  .q-page :deep(.skyline__escena) {
+    contain: paint;
+  }
+
+  .cabecera :deep(.q-toolbar) {
+    min-height: 54px;
+    padding-inline: 6px;
+  }
+
+  .cabecera :deep(.q-btn.q-mr-sm) {
+    margin-right: 1px;
+  }
+
+  .titulo-cabecera {
+    gap: 4px;
+  }
+
+  .marca-cabecera {
+    font-size: 0.8rem;
+    letter-spacing: 0.02em;
+  }
+
+  .seccion-cabecera {
+    font-size: 0.78rem;
+  }
+
+  .q-page :deep(.donut-contenedor) {
+    width: 120px;
+    height: 120px;
+  }
+
+  :deep(.grafica-scroll .grafica-area) {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+  }
+}
 </style>
+
+
+
+

@@ -1176,6 +1176,12 @@ const enviarEstado = async (notificacion, body) => {
 }
 
 // --- Responsive --------------------------------------------------------------
+@media (max-width: 768px) {
+  .fila__asunto {
+    font-size: 14px;
+  }
+}
+
 @media (max-width: 700px) {
   .fila {
     grid-template-columns: 40px minmax(0, 1fr);
@@ -1209,6 +1215,83 @@ const enviarEstado = async (notificacion, body) => {
     opacity: 1;
     pointer-events: auto;
     min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .fila__asunto {
+    font-size: 13.5px;
+  }
+
+  .fila__destino {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pestanas {
+    flex-wrap: wrap;
+  }
+
+  .fila {
+    gap: 10px;
+    padding-left: 10px;
+  }
+
+  .fila__avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .fila__destino {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 360px) {
+  .pestana {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  .fila__asunto {
+    font-size: 13px;
+  }
+
+  .fila__estado {
+    width: 100px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 300px) {
+  .pestanas {
+    gap: 4px;
+  }
+
+  .pestana {
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+
+  .pestana__contador {
+    font-size: 11px;
+  }
+
+  .fila {
+    gap: 8px;
+    padding-left: 8px;
+    padding-right: 10px;
+  }
+
+  .fila__avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .fila__destino {
+    font-size: 11px;
   }
 }
 </style>

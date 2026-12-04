@@ -381,62 +381,48 @@ const enviarEstado = async (pago, estado) => {
       </div>
     </div>
 
-    <!-- Registrar pago: mismo estilo del diálogo "Nueva notificación" -->
+    <!-- Registrar pago -->
     <q-dialog v-model="dialogo" persistent @show="formularioRef?.resetValidation()">
-      <q-card class="dlg-pago">
-        <div class="dlg-pago__cabecera">
-          <span class="dlg-pago__decoracion dlg-pago__decoracion--1" aria-hidden="true"></span>
-          <span class="dlg-pago__decoracion dlg-pago__decoracion--2" aria-hidden="true"></span>
-
-          <span class="dlg-pago__icono"><q-icon name="payments" size="26px" /></span>
-          <div class="dlg-pago__textos">
-            <div class="dlg-pago__titulo">Registrar pago</div>
-            <div class="dlg-pago__subtitulo">Pago simulado, sin datos de tarjeta</div>
+      <q-card class="dialog-card">
+        <q-card-section class="bg-primary text-white row items-center no-wrap q-px-lg q-py-md">
+          <q-icon name="payments" size="28px" class="q-mr-md" />
+          <div>
+            <div class="dialog-title">Registrar pago</div>
+            <div class="text-caption text-green-2">Pago simulado, sin datos de tarjeta</div>
           </div>
           <q-space />
-          <q-btn v-close-popup flat round dense icon="close" color="white" class="dlg-pago__cerrar" />
-        </div>
+          <q-btn v-close-popup flat round dense icon="close" color="white" />
+        </q-card-section>
 
-        <q-form ref="formularioRef" greedy class="dlg-pago__cuerpo" @submit="guardar">
-          <div class="dlg-pago__seccion">
-            <div class="dlg-pago__seccion-titulo">
-              <q-icon name="request_quote" size="14px" />
-              <span>Cotización</span>
-              <i class="dlg-pago__linea"></i>
-            </div>
-
+        <q-form ref="formularioRef" greedy @submit="guardar">
+          <q-card-section class="pago-dialog-fields">
             <q-select
               v-model="cotizacionSeleccionada"
-              outlined dense :options="opcionesCotizacion" emit-value map-options
-              label="Cotización aceptada *"
+              outlined dense hide-bottom-space :options="opcionesCotizacion" emit-value map-options label="Cotización aceptada *"
               :rules="[seleccionRequerida('la cotización')]" lazy-rules
-              class="dlg-pago__campo"
+              :loading="cargando"
+              :disable="cargando || !opcionesCotizacion.length"
+              @update:model-value="formularioRef?.resetValidation()"
             >
               <template #prepend><q-icon name="request_quote" /></template>
             </q-select>
 
-            <div class="dlg-pago__nota">
-              <q-icon name="info" size="18px" />
-              <span>
-                Al confirmar el pago, la solicitud pasa a estado <strong>pagada</strong>.
-                El proceso es 100% simulado (RNF-018) y no se captura información de tarjeta.
-              </span>
-            </div>
-          </div>
+            <q-banner v-if="!cargando && !opcionesCotizacion.length && !error" dense class="bg-orange-1 text-orange-10 rounded-borders">
+              <template #avatar><q-icon name="info_outline" /></template>
+              No hay cotizaciones aceptadas disponibles para registrar un pago.
+            </q-banner>
 
-          <div class="dlg-pago__pie">
-            <span class="dlg-pago__pista">
-              <q-icon name="info" size="14px" />
-              El pago se registra al instante
-            </span>
-            <div class="dlg-pago__acciones">
-              <q-btn v-close-popup flat no-caps label="Cancelar" class="dlg-pago__cancelar" />
-              <q-btn
-                unelevated no-caps type="submit" label="Registrar pago" icon="check_circle"
-                class="dlg-pago__guardar" :loading="guardando"
-              />
-            </div>
-          </div>
+            <q-banner dense class="bg-blue-1 text-blue-9 rounded-borders">
+              <template #avatar><q-icon name="info" /></template>
+              Al confirmar el pago, la solicitud pasa a estado <strong>pagada</strong>.
+              El proceso es 100% simulado (RNF-018).
+            </q-banner>
+          </q-card-section>
+
+          <q-card-actions align="right" class="q-px-md q-pb-md">
+            <q-btn v-close-popup flat no-caps label="Cancelar" color="dark" class="btn-cancel" />
+            <q-btn unelevated no-caps type="submit" color="primary" label="Registrar pago" :loading="guardando" :disable="cargando || !opcionesCotizacion.length" />
+          </q-card-actions>
         </q-form>
       </q-card>
     </q-dialog>
@@ -1148,6 +1134,12 @@ const enviarEstado = async (pago, estado) => {
 }
 
 // --- Responsive ---------------------------------------------------------------
+@media (max-width: 768px) {
+  .fila__asunto {
+    font-size: 14px;
+  }
+}
+
 @media (max-width: 700px) {
   .fila {
     grid-template-columns: 40px minmax(0, 1fr);
@@ -1181,4 +1173,75 @@ const enviarEstado = async (pago, estado) => {
     min-width: 0;
   }
 }
+
+@media (max-width: 600px) {
+  .fila__asunto {
+    font-size: 13.5px;
+  }
+
+  .fila__destino {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .fila {
+    gap: 10px;
+    padding-left: 10px;
+  }
+
+  .fila__avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .fila__destino {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 360px) {
+  .fila__asunto {
+    font-size: 13px;
+  }
+
+  .fila__estado {
+    width: 100px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+
+  .fila__fecha,
+  .fila__monto {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 300px) {
+  .fila {
+    gap: 8px;
+    padding-left: 8px;
+    padding-right: 10px;
+  }
+
+  .fila__avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .fila__destino {
+    font-size: 11px;
+  }
+
+  .pie__select {
+    min-width: 72px;
+  }
+}
+
+.pago-dialog-fields {
+  display: grid;
+  gap: 12px;
+}
+
 </style>
+
