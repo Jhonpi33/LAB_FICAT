@@ -27,6 +27,9 @@ const errorFormato = ref(false)
 const cargando = ref(false)
 const respuesta = ref('')
 const enviado = ref(false)
+const formCargando = ref(true)
+const FORM_URL =
+  'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAa__XpuEmNUN01QVDdVMEFTVEFSNTkwNVVNNE1MUzRBVi4u&embed=true'
 const particulasAscendentes = [
   { id: 'molecula-a', forma: 'ramificada', x: '4%', tamano: '30px', duracion: '14s', retardo: '-2s', color: '#81c784' },
   { id: 'molecula-b', forma: 'cadena', x: '12%', tamano: '24px', duracion: '16s', retardo: '-11s', color: '#66bb6a' },
@@ -225,6 +228,34 @@ onBeforeUnmount(() => {
         </div>
 
         <ConsultaHero :activo="cargando" class="consulta-hero__arte" />
+      </section>
+
+      <!-- Formulario de contacto embebido: se rellena aquí mismo al entrar a consulta -->
+      <section class="formulario-embebido q-mb-xl">
+        <div class="text-subtitle1 text-weight-medium q-mb-xs">
+          <q-icon name="description" color="primary" class="q-mr-xs" />
+          Formulario de contacto LABFICAT
+        </div>
+        <p class="muted q-mb-sm">
+          Canal de comunicación directa con el laboratorio: envía solicitudes
+          generales, novedades, sugerencias o solicita la creación de tu cuenta
+          de usuario. Los reciben los administradores y personal encargado,
+          quienes darán seguimiento a tu solicitud.
+        </p>
+        <div class="formulario-embebido__marco">
+          <iframe
+            :src="FORM_URL"
+            title="Formulario de contacto LABFICAT"
+            allow="clipboard-write"
+            allowfullscreen
+            style="display: block; width: 100%; height: 78vh; min-height: 640px; border: 0; background: #fff"
+            @load="formCargando = false"
+          />
+          <q-inner-loading :showing="formCargando" color="primary">
+            <q-spinner-dots size="40px" />
+            <div class="text-caption q-mt-sm">Cargando formulario…</div>
+          </q-inner-loading>
+        </div>
       </section>
 
       <div v-if="cargando" class="q-card tarjeta panel carga-muestra" aria-live="polite">
@@ -544,6 +575,15 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: 360px;
   justify-self: end;
+}
+
+// Formulario de contacto embebido (Microsoft Forms) dentro de la consulta
+.formulario-embebido__marco {
+  position: relative;
+  border: 1px solid #c8e6c9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f2f9f2 0%, #e8f5e9 100%);
 }
 
 .carga-muestra {

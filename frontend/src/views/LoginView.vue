@@ -249,31 +249,6 @@ const iniciarSesion = async () => {
               />
             </q-card-actions>
           </q-form>
-          <!-- Fila de accesos: mismos márgenes que el botón Entrar (q-px-md)
-               y mismo estilo en ambos: borde y texto en verde, relleno
-               blanco, altura y redondeo iguales a Entrar. -->
-          <div class="row items-center justify-between q-px-md q-pb-md fila-accesos">
-            <q-btn
-              outline
-              no-caps
-              color="primary"
-              to="/crear-cuenta"
-              label="Crear cuenta"
-              class="boton-acceso"
-            />
-            <q-btn
-              outline
-              no-caps
-              color="primary"
-              icon="description"
-              label="Formulario"
-              href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAa__XpuEmNUN01QVDdVMEFTVEFSNTkwNVVNNE1MUzRBVi4u"
-              target="_blank"
-              rel="noopener"
-              class="boton-acceso"
-            />
-          </div>
-
           <q-separator />
 
           <q-card-section class="text-caption texto-suave">
@@ -646,16 +621,6 @@ $verde-suave: #c8e6c9;
   height: 44px;
   font-weight: 600;
   border-radius: 10px;
-}
-
-// Fila "Crear cuenta / Formulario": misma altura y mismo redondeo que
-// Entrar. `outline` deja el fondo transparente, así que se fuerza relleno
-// blanco; la especificidad .q-btn.boton-acceso gana a la regla de Quasar.
-.q-btn.boton-acceso {
-  height: 44px;
-  font-weight: 600;
-  border-radius: 10px;
-  background-color: #fff;
 }
 
 // ==============================
