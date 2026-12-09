@@ -1,4 +1,7 @@
 <script setup>
+import SelectorVista from '@/components/SelectorVista.vue'
+import { useVistaRegistros } from '@/composables/useVistaRegistros'
+const vistaRegistros = useVistaRegistros('notificaciones', 'lista')
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
 /**
@@ -244,6 +247,7 @@ const enviarEstado = async (notificacion, body) => {
       <div v-aparecer="45" class="bandeja">
         <!-- Buscador + pestañas -->
         <div class="bandeja__barra">
+          <SelectorVista v-model="vistaRegistros" />
           <q-input
             v-model="busqueda"
             dense outlined clearable
@@ -276,7 +280,7 @@ const enviarEstado = async (notificacion, body) => {
         </div>
 
         <!-- Lista -->
-        <div class="bandeja__lista">
+        <div class="bandeja__lista" :class="'coleccion--' + vistaRegistros">
           <!-- Misma línea de carga (grey-8, indeterminada) que pinta q-table
                en Informes/Incidencias cuando loading = true. -->
           <q-linear-progress
@@ -332,7 +336,7 @@ const enviarEstado = async (notificacion, body) => {
               </div>
 
               <!-- 5. Acciones: botones con tooltip, visibles al pasar el mouse -->
-              <div v-if="n.estado === 'pendiente' || (n.estado === 'fallida' && n.intentos < 3)" class="fila__acciones">
+              <div v-if="auth.puedeEditar && (n.estado === 'pendiente' || (n.estado === 'fallida' && n.intentos < 3))" class="fila__acciones">
                 <template v-if="n.estado === 'pendiente'">
                   <AccionesRegistro compacto
                     :principal="{ id: 'enviar', icono: 'send', label: 'Enviar ahora' }"
@@ -1263,4 +1267,17 @@ const enviarEstado = async (notificacion, body) => {
     font-size: 11px;
   }
 }
+</style>
+
+<style scoped>
+.bandeja__barra { flex-wrap:wrap; }
+.bandeja__lista.coleccion--tarjetas { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); gap:16px; padding:16px; background:#f7faf8; }
+.coleccion--tarjetas .fila { display:flex; flex-wrap:wrap; align-content:flex-start; gap:12px; padding:18px; border:1px solid #dce7df; border-radius:16px; background:white; min-width:0; }
+.coleccion--tarjetas .fila__cuerpo { flex:1 1 200px; min-width:0; }
+.coleccion--tarjetas .fila__destino { display:flex; flex-wrap:wrap; white-space:normal; }
+.coleccion--tarjetas .fila__asunto,.coleccion--tarjetas .fila__preview,.coleccion--tarjetas .fila__correo { white-space:normal; overflow-wrap:anywhere; }
+.coleccion--tarjetas .fila__estado { width:auto; padding-inline:12px; }
+.coleccion--tarjetas .fila__preview { color:#5b6d60; }
+.coleccion--tarjetas .fila__meta { margin-left:auto; }
+.coleccion--tarjetas .fila__acciones { position:static; opacity:1; transform:none; flex:1 0 100%; justify-content:flex-end; background:transparent; }
 </style>

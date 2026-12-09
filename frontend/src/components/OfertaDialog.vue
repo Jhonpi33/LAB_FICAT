@@ -1,6 +1,9 @@
 <script setup>
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
+import GuiaFormulario from '@/components/Asistente/GuiaFormulario.vue'
+import { useAsistenteStore } from '@/store/Asistente'
+const asistente = useAsistenteStore()
 import PoliticasSena from './PoliticasSena.vue'
 import FirmaManuscrita from '@/components/FirmaManuscrita.vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
@@ -160,6 +163,7 @@ function guardar() {
     const r = await post('/ofertas', { clave, solicitud_id: props.origen?._id, cliente_id: clienteId.value, cliente: cliente.value, descripcion: descripcion.value,
       formulario: datos.value, ensayos: ensayos.value, firmaResponsable: firma.value })
     id.value = r.datos.solicitud
+    if (asistente.guiaActiva?.id === 'cotizaciones') asistente.pasoGuia = 4
     emit('guardado')
     await cargarDocumento()
     notificarOk('Solicitud guardada. El correo al cliente quedó programado.')
@@ -184,6 +188,7 @@ const obligatorio = v => !!String(v ?? '').trim() || 'Campo obligatorio'
         <div><div class="text-caption">CAT–ST–OC–F–002 · Oferta de servicios</div><h2 class="text-h6 q-my-none">{{ documento ? documento.numero : 'Solicitud y cotización' }}</h2></div>
         <q-space /><q-btn flat round icon="close" v-close-popup :disable="ocupado" aria-label="Cerrar" />
       </q-card-section>
+      <GuiaFormulario />
       <q-linear-progress v-if="ocupado" indeterminate />
       <q-banner v-if="error" class="bg-red-1 text-red-10 q-ma-md" role="alert">{{ error }}</q-banner>
       <q-form v-if="auth.puedeEditar && !id" class="q-pa-lg" @submit="guardar" @validation-error="avisarValidacion">

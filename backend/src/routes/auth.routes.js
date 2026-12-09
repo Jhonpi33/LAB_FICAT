@@ -19,6 +19,7 @@ router.post('/confirmar', regRules, body('token').isHexadecimal().isLength({ min
     try { res.json({ ok: true, mensaje: await completarRegistro(req.body) }); } catch (error) { next(error); }
   });
 router.post('/login', loginRules, validar, controller.login);
+router.put('/tutorial', requireAuth, controller.completarTutorial);
 router.get('/me', requireAuth, controller.me);
 router.put('/perfil', requireAuth, perfilRules, validar, controller.actualizarPerfil);
 

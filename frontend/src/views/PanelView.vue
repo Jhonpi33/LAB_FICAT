@@ -1287,6 +1287,10 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
 
 // --- Responsive --------------------------------------------------------------------------
 @media (max-width: 600px) {
+  .q-page > .q-card, .q-page .row > [class*='col-'] { min-width: 0; }
+  .q-page .tarjeta-luz { border-radius: 16px; }
+  .q-page .tabla { overflow-x: auto; }
+  .q-page .titulo-seccion { font-size: clamp(1rem, 4vw, 1.2rem); }
   .barra {
     grid-template-columns: 110px 1fr 24px;
     gap: 8px;

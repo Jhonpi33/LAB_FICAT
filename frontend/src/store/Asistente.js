@@ -1,157 +1,138 @@
-/**
- * @fileoverview /store/Asistente.js
- *
- * Estado del asistente: conversación y recorrido guiado.
- *
- * PERSISTENCIA: se guardan `tourCompletado` y `mensajes` para que el tutorial
- * no vuelva a aparecer en cada recarga y se conserve el historial del chat.
- * NO se persiste si el chat está abierto: al recargar se abre cerrado.
- *
- * El store no importa router: las acciones de navegación las ejecuta el
- * componente que usa el store (ver /composables/useAsistente.js).
- */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { PASOS_TOUR } from '../data/asistente/conocimiento.js'
+import { bienvenida, obtenerGuia, VERSION_TUTORIAL } from '../data/asistente/guias.js'
+import { puedeIrA, responder } from '../utils/asistente/motorRespuestas.js'
 
-import { MENSAJE_BIENVENIDA, PASOS_TOUR } from '@/data/asistente/conocimiento'
-import { responder } from '@/utils/asistente/motorRespuestas'
+let secuencia = 0
+export const useAsistenteStore = defineStore('asistente', () => {
+  const identidad = ref('')
+  const nombre = ref('')
+  const rol = ref(null)
+  const publico = ref(false)
+  const puedeEditar = ref(false)
+  const contexto = ref({})
+  const chatAbierto = ref(false)
+  const formulariosAbiertos = ref(0)
+  const mensajes = ref([])
+  const mostrarBienvenida = ref(false)
+  const tourActivo = ref(false)
+  const tourCompletado = ref(false)
+  const pasoActual = ref(0)
+  const guiaActiva = ref(null)
+  const pasoGuia = ref(0)
+  const aviso = ref('')
+  const guardandoTutorial = ref(false)
+  let guardarRemoto = null
+  let claveTutorial = ''
+  const pasosVisibles = computed(() => PASOS_TOUR.filter(p => p.roles.includes(rol.value) && (!p.ruta || puedeIrA(p.ruta, rol.value))))
+  const paso = computed(() => pasosVisibles.value[pasoActual.value] || null)
+  const esUltimoPaso = computed(() => pasoActual.value >= pasosVisibles.value.length - 1)
+  const pasoAcompanamiento = computed(() => guiaActiva.value?.pasos[pasoGuia.value])
 
-function mensajeInicial() {
-  return {
-    ...MENSAJE_BIENVENIDA,
-    sugerencias: [...(MENSAJE_BIENVENIDA.sugerencias || [])],
+  function desconectar() {
+    identidad.value = ''; nombre.value = ''; rol.value = null; mensajes.value = []; contexto.value = {}; guiaActiva.value = null; chatAbierto.value = false; mostrarBienvenida.value = false; tourActivo.value = false; aviso.value = ''; guardarRemoto = null
   }
-}
-
-let contadorMensajes = 0
-function nuevoId() {
-  contadorMensajes += 1
-  return `msg-${Date.now()}-${contadorMensajes}`
-}
-
-export const useAsistenteStore = defineStore(
-  'asistente',
-  () => {
-    // --- state --------------------------------------------------------------
-    const tourCompletado = ref(false)
-    const chatAbierto = ref(false)
-    const mensajes = ref([mensajeInicial()])
-
-    const rol = ref(null)
-    const mostrarBienvenida = ref(false)
-    const tourActivo = ref(false)
-    const pasoActual = ref(0)
-
-    // --- getters ------------------------------------------------------------
-    const pasosVisibles = computed(() =>
-      PASOS_TOUR.filter((paso) => !rol.value || paso.roles.includes(rol.value)),
-    )
-
-    const paso = computed(() => pasosVisibles.value[pasoActual.value] || null)
-
-    const esUltimoPaso = computed(() => pasoActual.value >= pasosVisibles.value.length - 1)
-
-    // --- actions ------------------------------------------------------------
-    /** Se llama al montar el layout con sesión activa. */
-    function configurar(rolUsuario) {
-      rol.value = rolUsuario || null
-      if (!tourCompletado.value && !tourActivo.value && !mostrarBienvenida.value) {
-        mostrarBienvenida.value = true
-      }
-    }
-
-    function comenzarTour() {
-      mostrarBienvenida.value = false
+  function limpiarChat() { mensajes.value = [bienvenida(rol.value, nombre.value, publico.value)] }
+  function configurar(usuario = {}, opciones = {}) {
+    // El store anterior persistía conversaciones de forma global. No se reutilizan.
+    try { localStorage.removeItem('asistente') } catch { /* almacenamiento opcional */ }
+    const esPublico = !!opciones.publico
+    const id = esPublico ? 'publico' : `${usuario.id || usuario._id}:${usuario.rol}`
+    if (identidad.value !== id) {
+      identidad.value = id
+      publico.value = esPublico
+      rol.value = esPublico ? 'publico' : usuario.rol
+      nombre.value = esPublico ? '' : usuario.nombre || ''
       chatAbierto.value = false
-      tourActivo.value = true
-      pasoActual.value = 0
-    }
-
-    function omitirTour() {
       mostrarBienvenida.value = false
       tourActivo.value = false
       pasoActual.value = 0
-      tourCompletado.value = true
+      guiaActiva.value = null
+      pasoGuia.value = 0
+      contexto.value = {}
+      aviso.value = ''
+      limpiarChat()
     }
-
-    function terminarTour() {
-      omitirTour()
+    puedeEditar.value = !esPublico && (usuario.rol === 'admin' || usuario.permiso_editar === true)
+    guardarRemoto = opciones.guardarTutorial || null
+    claveTutorial = `micro:tour:${id}:v${VERSION_TUTORIAL}`
+    let local = false
+    try { local = localStorage.getItem(claveTutorial) === 'completado' } catch { /* almacenamiento opcional */ }
+    tourCompletado.value = local || usuario.tutorial?.version === VERSION_TUTORIAL && usuario.tutorial?.rol === usuario.rol
+    if (!esPublico && !tourCompletado.value && !tourActivo.value) mostrarBienvenida.value = true
+  }
+  function comenzarTour() {
+    if (publico.value) return iniciarGuia('consulta', true)
+    mostrarBienvenida.value = false
+    chatAbierto.value = false
+    guiaActiva.value = null
+    tourActivo.value = true
+    pasoActual.value = 0
+  }
+  function omitirTour() {
+    mostrarBienvenida.value = false
+    tourActivo.value = false
+    // «Más tarde» no marca el recorrido como completado.
+  }
+  async function terminarTour() {
+    omitirTour()
+    tourCompletado.value = true
+    try { localStorage.setItem(claveTutorial, 'completado') } catch { /* la API conserva el progreso */ }
+    const actual = identidad.value
+    guardandoTutorial.value = true
+    try {
+      await guardarRemoto?.()
+      if (actual === identidad.value) aviso.value = ''
+    } catch {
+      if (actual === identidad.value) aviso.value = 'El recorrido quedó completado en este navegador, pero no se pudo sincronizar con tu cuenta.'
+    } finally { guardandoTutorial.value = false }
+    if (actual !== identidad.value) return
+    chatAbierto.value = true
+    agregar({ texto: '¡Recorrido terminado! Puedes volver a verlo desde «Ver tutorial». Dime qué necesitas hacer y te acompaño.', sugerencias: bienvenida(rol.value, nombre.value, false).sugerencias })
+  }
+  function siguientePaso() { if (esUltimoPaso.value) return terminarTour(); pasoActual.value++ }
+  function pasoAnterior() { if (pasoActual.value > 0) pasoActual.value-- }
+  function abrirChat() { chatAbierto.value = true }
+  function cerrarChat() { chatAbierto.value = false }
+  function agregar(respuesta) { mensajes.value.push({ id: `micro-${Date.now()}-${++secuencia}`, autor: 'bot', ...respuesta }); mensajes.value = mensajes.value.slice(-60) }
+  function preguntar(texto) {
+    const limpio = String(texto || '').trim().slice(0, 1000)
+    if (!limpio) return
+    mensajes.value.push({ id: `pregunta-${++secuencia}`, autor: 'usuario', texto: limpio })
+    if (/^(siguiente|continuar|listo|ya esta|ya está)$/i.test(limpio) && guiaActiva.value) {
+      avanzarGuia()
+      return
     }
-
-    function siguientePaso() {
-      if (esUltimoPaso.value) {
-        terminarTour()
-        return
-      }
-      pasoActual.value += 1
+    if (/^(y ahora|que sigue|qué sigue|no entiendo|ayudame|ayúdame)[?¿.! ]*$/i.test(limpio) && pasoAcompanamiento.value) {
+      agregar({ texto: `${pasoAcompanamiento.value.titulo}: ${pasoAcompanamiento.value.texto}` })
+      return
     }
-
-    function pasoAnterior() {
-      if (pasoActual.value > 0) pasoActual.value -= 1
+    agregar(responder(limpio, rol.value, { ...contexto.value, publico: publico.value }))
+  }
+  function iniciarGuia(id, esPublico = publico.value) {
+    const guia = obtenerGuia(id, esPublico)
+    if (!guia || (publico.value && !esPublico) || (guia.ruta && !puedeIrA(guia.ruta, rol.value))) return false
+    if (guia.requiereEdicion && !puedeEditar.value) {
+      agregar({ texto: 'Tu cuenta tiene acceso de consulta. Puedes revisar las cotizaciones, pero necesitas que el administrador habilite el permiso de edición para crear una.' })
+      return false
     }
-
-    function abrirChat() {
-      chatAbierto.value = true
+    omitirTour()
+    guiaActiva.value = { ...guia, id }
+    pasoGuia.value = 0
+    abrirChat()
+    return true
+  }
+  function avanzarGuia() {
+    if (!guiaActiva.value) return
+    if (pasoGuia.value < guiaActiva.value.pasos.length - 1) pasoGuia.value++
+    else {
+      guiaActiva.value = null
+      agregar({ texto: 'Terminamos la guía. Comprueba en la pantalla la confirmación de la operación; avanzar por la guía no guarda ni envía datos. Estoy aquí si necesitas otro paso.' })
     }
-
-    function cerrarChat() {
-      chatAbierto.value = false
-    }
-
-    function alternarChat() {
-      chatAbierto.value = !chatAbierto.value
-    }
-
-    function limpiarChat() {
-      mensajes.value = [mensajeInicial()]
-    }
-
-    /**
-     * Procesa una pregunta del usuario con el motor de dominio.
-     * @param {string} texto
-     * @returns {object} mensaje del asistente
-     */
-    function preguntar(texto) {
-      const limpio = String(texto || '').trim()
-      if (!limpio) return null
-
-      mensajes.value.push({ id: nuevoId(), autor: 'usuario', texto: limpio })
-
-      const resultado = responder(limpio, rol.value)
-      const mensaje = { id: nuevoId(), autor: 'bot', ...resultado }
-      mensajes.value.push(mensaje)
-      return mensaje
-    }
-
-    function reiniciarTour() {
-      tourCompletado.value = false
-      comenzarTour()
-    }
-
-    return {
-      tourCompletado,
-      chatAbierto,
-      mensajes,
-      rol,
-      mostrarBienvenida,
-      tourActivo,
-      pasoActual,
-      pasosVisibles,
-      paso,
-      esUltimoPaso,
-      configurar,
-      comenzarTour,
-      omitirTour,
-      terminarTour,
-      siguientePaso,
-      pasoAnterior,
-      abrirChat,
-      cerrarChat,
-      alternarChat,
-      limpiarChat,
-      preguntar,
-      reiniciarTour,
-    }
-  },
-  { persist: { paths: ['tourCompletado', 'mensajes'] } },
-)
+  }
+  function retrocederGuia() { if (pasoGuia.value > 0) pasoGuia.value-- }
+  function cerrarGuia() { guiaActiva.value = null }
+  return { identidad, nombre, rol, publico, puedeEditar, contexto, chatAbierto, formulariosAbiertos, mensajes, mostrarBienvenida, tourActivo, tourCompletado, pasoActual, pasosVisibles, paso, esUltimoPaso, guiaActiva, pasoGuia, pasoAcompanamiento, aviso, guardandoTutorial,
+    desconectar, configurar, comenzarTour, reiniciarTour: comenzarTour, omitirTour, terminarTour, siguientePaso, pasoAnterior, abrirChat, cerrarChat, limpiarChat, preguntar, iniciarGuia, avanzarGuia, retrocederGuia, cerrarGuia }
+})

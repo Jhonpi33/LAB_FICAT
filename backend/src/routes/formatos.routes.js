@@ -5,6 +5,7 @@ import Solicitud from '../models/Solicitud.js';
 import CorreoOferta from '../models/CorreoOferta.js';
 import mongoose from 'mongoose';
 import { readFile } from 'node:fs/promises';
+import Cliente from '../models/Cliente.js';
 import Muestra from '../models/Muestra.js';
 import Cotizacion from '../models/Cotizacion.js';
 import { requireAuth } from '../middlewares/auth.js';
@@ -17,9 +18,19 @@ const esquema = new mongoose.Schema({ tipo: String, registro: mongoose.ObjectId,
 esquema.index({ tipo: 1, registro: 1 }, { unique: true });
 const Documento = mongoose.model('FormatoInterno', esquema);
 async function valoresIniciales(tipo, origen) {
-  if (tipo !== 'oferta') return { B8: origen.codigo || '', ...(tipo === 'orden'
-    ? { C8: origen.tipo_fisico, D8: origen.nombre_muestra }
-    : { P8: origen.tipo_fisico, Q8: origen.nombre_muestra }) };
+  if (tipo !== 'oferta') {
+    const fecha = valor => valor ? new Date(valor).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '';
+    const comunes = { A8: fecha(origen.fecha_recepcion || origen.fecha_creacion), B8: origen.codigo || '' };
+    const fisico = { solido: 'Sólido', liquido: 'Líquido' }[origen.tipo_fisico] || '';
+    if (tipo === 'orden') return { ...comunes, C8: fisico, D8: origen.nombre_muestra };
+    const cliente = await Cliente.findById(origen.cliente_id).lean();
+    const cotizacion = await Cotizacion.findOne({ solicitud_id: origen.solicitud_id, eliminado: false }).sort({ fecha_creacion: -1 }).lean();
+    return { ...comunes, C8: cliente?.nombre || '', D8: cliente?.numero_documento || '',
+      E8: cliente?.direccion || '', I8: cliente?.telefono || '', J8: cliente?.email || '',
+      P8: fisico, Q8: origen.nombre_muestra, S8: cotizacion?.numero ? String(cotizacion.numero) : '',
+      U8: fecha(origen.fecha_recepcion), W8: fecha(origen.fecha_estimada_entrega),
+      Y8: String(origen.estado || '').replaceAll('_', ' ') };
+  }
   const solicitud = await Solicitud.findById(origen.solicitud_id).populate('cliente_id').lean();
   const cliente = solicitud?.cliente_id;
   const inicial = { F2: String(origen.numero), I21: String(origen.subtotal), I22: String(origen.subtotal), I23: String(origen.total),

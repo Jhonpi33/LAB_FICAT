@@ -8,6 +8,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import AsistenteFlotante from '@/components/Asistente/AsistenteFlotante.vue'
+import { useAsistenteStore } from '@/store/Asistente'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { obtenerMuestraPublica, responderIncidencia } from '@/services/seguimiento'
 import { formatDate } from '@/utils/formatDate'
@@ -15,6 +17,8 @@ import { descargarPdf } from '@/services/pdf.service'
 import { useNotificar } from '@/composables/useNotificar'
 import logo from '@/assets/logo-labficat.png'
 
+const asistente = useAsistenteStore()
+asistente.configurar({}, { publico: true })
 const route = useRoute()
 const router = useRouter()
 const { notificarError } = useNotificar()
@@ -37,6 +41,15 @@ const indiceEtapa = computed(() => {
   return idx >= 0 ? idx : 2
 })
 const incidenciaAbierta = computed(() => muestra.value?.incidentes?.find((i) => i.status === 'Abierta'))
+
+watch([muestra, incidenciaAbierta, error, enviado], () => {
+  asistente.contexto = {
+    consultada: !!muestra.value,
+    informeDisponible: !!muestra.value?.informeDisponible,
+    informeDescargable: !!muestra.value?.informeDescargable,
+    incidenciaAbierta: !!incidenciaAbierta.value && !enviado.value,
+  }
+}, { immediate: true })
 
 async function buscar() {
   if (!/^(?:\d{4}-\d{4}|[A-F0-9]{32})$/.test(codigoNormalizado.value)) {
@@ -120,7 +133,7 @@ onMounted(() => {
         <h1 class="q-mt-sm q-mb-sm">Sigue el estado de tu muestra</h1>
         <p class="muted">Escribe el código que recibiste al entregar tu muestra.</p>
 
-        <form class="consulta-barra barra-bandeja" @submit.prevent="buscar">
+        <form data-tour="consulta-codigo" class="consulta-barra barra-bandeja" @submit.prevent="buscar">
           <div class="col">
             <q-input
               v-model="code"
@@ -159,7 +172,7 @@ onMounted(() => {
       </q-banner>
 
       <template v-if="muestra">
-        <section v-aparecer class="q-card tarjeta superficie-bandeja panel q-mb-lg">
+        <section data-tour="consulta-estado" v-aparecer class="q-card tarjeta superficie-bandeja panel q-mb-lg">
           <div class="row justify-between items-start q-gutter-md">
             <div>
               <div class="muted text-caption">Código de seguimiento</div>
@@ -197,7 +210,7 @@ onMounted(() => {
               <div v-else class="empty-state">Aún no hay novedades para mostrar.</div>
             </section>
 
-            <section class="q-card tarjeta superficie-bandeja panel">
+            <section data-tour="consulta-informe" class="q-card tarjeta superficie-bandeja panel">
               <h2 class="panel-title">Resultados e informe</h2>
               <p class="muted">Cuando los resultados estén validados, podrás consultar aquí su disponibilidad.</p>
               <StatusBadge :status="muestra.resultStatus === 'Validado' ? 'Resultados disponibles' : 'En preparación'" />
@@ -222,7 +235,7 @@ onMounted(() => {
               <StatusBadge :status="muestra.invoiceStatus === 'Generada' ? 'Factura generada' : 'Factura pendiente'" />
             </section>
 
-            <section v-if="incidenciaAbierta" class="q-card tarjeta superficie-bandeja panel">
+            <section data-tour="consulta-incidencia" v-if="incidenciaAbierta" class="q-card tarjeta superficie-bandeja panel">
               <h2 class="panel-title">Necesitamos información</h2>
               <p>{{ incidenciaAbierta.text }}</p>
               <q-banner v-if="enviado" class="status-success q-mb-md" rounded aria-live="polite">
@@ -240,6 +253,7 @@ onMounted(() => {
 
       <p class="text-caption muted q-mt-xl">La consulta muestra únicamente información autorizada para compartir.</p>
     </div>
+    <AsistenteFlotante />
   </main>
 </template>
 

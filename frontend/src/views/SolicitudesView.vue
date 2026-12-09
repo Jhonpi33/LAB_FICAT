@@ -1,4 +1,7 @@
 <script setup>
+import SelectorVista from '@/components/SelectorVista.vue'
+import { useVistaRegistros } from '@/composables/useVistaRegistros'
+const vistaRegistros = useVistaRegistros('solicitudes', 'tarjetas')
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
 /**
@@ -285,6 +288,7 @@ const prioridadLabel = (p) => PRIORIDADES.find((x) => x.value === p)?.label || p
 
       <section class="solicitudes-panel" aria-label="Listado de solicitudes">
         <div class="solicitudes-panel__barra">
+          <SelectorVista v-model="vistaRegistros" />
           <div><h2>Registros</h2><p>{{ solicitudesFiltradas.length }} solicitud{{ solicitudesFiltradas.length === 1 ? '' : 'es' }} {{ filtroEstado === 'todas' ? 'en total' : estadoMeta(filtroEstado).label.toLowerCase() }}</p></div>
           <q-input v-model="busqueda" outlined dense clearable debounce="200" class="solicitudes-panel__buscar" placeholder="Buscar cliente, documento o análisis" aria-label="Buscar solicitudes">
             <template #prepend><q-icon name="search" color="primary" /></template>
@@ -297,7 +301,7 @@ const prioridadLabel = (p) => PRIORIDADES.find((x) => x.value === p)?.label || p
           <strong>{{ solicitudes.length ? 'No hay solicitudes con estos filtros' : 'Aún no hay solicitudes' }}</strong>
           <span>{{ solicitudes.length ? 'Prueba otro estado o cambia la búsqueda.' : 'Crea la primera solicitud para empezar.' }}</span>
         </div>
-        <div v-else class="solicitudes-grid">
+        <div v-else class="solicitudes-grid" :class="'coleccion--' + vistaRegistros">
           <article v-for="solicitud in solicitudesPagina" :key="solicitud._id" class="solicitud-card" :class="'solicitud-card--' + solicitud.estado">
             <div class="solicitud-card__cabecera">
               <div class="solicitud-card__cliente">
@@ -508,4 +512,12 @@ const prioridadLabel = (p) => PRIORIDADES.find((x) => x.value === p)?.label || p
   .solicitud-card { padding: 14px; }
   .solicitud-card__cabecera { flex-wrap: wrap; }
 }
+</style>
+
+<style scoped>
+.solicitudes-grid.coleccion--lista { display:flex; flex-direction:column; gap:0; }
+.coleccion--lista .solicitud-card { border-radius:0; border-width:0 0 1px; padding:16px 20px; display:grid; grid-template-columns:minmax(230px,1.2fr) minmax(180px,1fr) auto; align-items:center; gap:12px 20px; }
+.coleccion--lista .solicitud-card__acciones { border:0; padding:0; grid-column:3; grid-row:1 / span 3; }
+.coleccion--lista .solicitud-card p { margin:0; }
+@media(max-width:900px) { .coleccion--lista .solicitud-card { grid-template-columns:1fr; } .coleccion--lista .solicitud-card__acciones { grid-column:auto; grid-row:auto; } }
 </style>

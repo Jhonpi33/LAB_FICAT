@@ -15,7 +15,8 @@ import {
   SECCIONES,
   SUGERENCIAS_INICIALES,
   SUGERENCIAS_FUERA_TEMA,
-} from '@/data/asistente/conocimiento'
+} from '../../data/asistente/conocimiento.js'
+import { obtenerGuia, SUGERENCIAS_PUBLICAS } from '../../data/asistente/guias.js'
 
 const UMBRAL = 6
 
@@ -81,12 +82,6 @@ const RESPUESTA_GRACIAS = {
   sugerencias: SUGERENCIAS_INICIALES,
 }
 
-const RESPUESTA_CAPACIDADES = {
-  texto:
-    'Puedo explicarte cada sección de LAB_FICAT (Panel, Clientes, Solicitudes, Muestras, Parámetros, Cotizaciones, Pagos, Resultados, Incidencias, Informes, Notificaciones, Facturación, Disposición y Usuarios), los procesos públicos de seguimiento, firma y encuesta, y llevarte a la sección que necesites. Solo respondo preguntas sobre esta aplicación.',
-  sugerencias: SUGERENCIAS_INICIALES,
-}
-
 const RESPUESTA_TOUR = {
   texto:
     'Puedo mostrarte un recorrido guiado por todas las secciones de LAB_FICAT. Se resaltará cada parte de la pantalla mientras avanzamos. ¿Quieres que lo iniciemos?',
@@ -106,14 +101,16 @@ const RUTAS_STAFF = new Set([
   'disposiciones', 'usuarios',
 ])
 
-const RUTAS_ADMIN = new Set(['usuarios'])
+const RUTAS_ADMIN = new Set(['usuarios', 'parametros'])
 
 /** Indica si el rol actual puede abrir una ruta (para no ofrecer botones inútiles). */
 export function puedeIrA(ruta, rol) {
   if (!ruta) return false
+  if (!rol || rol === 'publico') return ruta === 'seguimiento'
+  if (ruta === 'panel') return ['admin', 'encargado', 'usuario'].includes(rol)
   if (RUTAS_ADMIN.has(ruta)) return rol === 'admin'
   if (RUTAS_STAFF.has(ruta)) return ['admin', 'encargado'].includes(rol)
-  return true
+  return ruta === 'seguimiento'
 }
 
 /**
@@ -126,7 +123,7 @@ function calificarSeccion(tokens, fraseNormalizada, seccion) {
   const tokensDominio = tokens.filter((t) => !GENERICAS.has(t))
 
   puntos += coincidir(tokens, seccion.palabrasClave.join(' ')) * 5
-  puntos += coincidir(tokens, seccion.titulo) * 3
+  puntos += coincidir(tokens, seccion.titulo) * 15
   puntos += coincidir(tokensDominio, seccion.preguntas.map((p) => p.texto).join(' ')) * 4
   puntos += coincidir(tokens, seccion.resumen) * 2
   puntos += coincidir(tokens, seccion.descripcion) * 1
@@ -164,16 +161,22 @@ function mejorPregunta(tokens, fraseNormalizada, seccion) {
  * @param {string|null} rol Rol del usuario, para ocultar acciones no permitidas.
  * @returns {{ texto: string, pasos?: string[], accion?: object, sugerencias?: string[], seccion?: string }}
  */
-export function responder(texto = '', rol = null) {
+export function responder(texto = '', rol = null, contexto = {}) {
   const frase = normalizar(texto)
+
+  if (contexto.publico || !rol || rol === 'publico' || (rol === 'usuario' && /muestra|informe|incidencia|codigo|descarg|consulta|resultado/.test(frase))) return responderPublico(frase, contexto)
+
+  if (/actualiz|sincron|novedades/.test(frase) && !/cotiza|cliente|parametro/.test(frase)) {
+    return { texto: 'Los cambios se reflejan cuando el sistema confirma que se guardaron. El Panel y el contador de notificaciones se consultan cada 30 segundos. En las demás vistas vuelve a cargar la lista o entra de nuevo para ver los cambios. La consulta pública se actualiza al pulsar «Consultar».', accion: puedeIrA('notificaciones', rol) ? { tipo: 'ruta', ruta: 'notificaciones', etiqueta: 'Ver notificaciones' } : undefined }
+  }
 
   if (!frase) return { ...RESPUESTA_FUERA_TEMA }
 
-  if (/^(hola|buenas|buenos dias|buenas tardes|hey|hi|hello|saludos)/.test(frase)) {
+  if (/^(hola|buenas|buenos dias|buenas tardes|hey|hi|hello|saludos)$/.test(frase)) {
     return { ...RESPUESTA_SALUDO }
   }
 
-  if (/\b(gracias|agradecido|mil gracias)\b/.test(frase)) {
+  if (/^(gracias|agradecido|mil gracias)$/.test(frase)) {
     return { ...RESPUESTA_GRACIAS }
   }
 
@@ -183,22 +186,24 @@ export function responder(texto = '', rol = null) {
     frase.includes('como me ayudas') ||
     frase.includes('que puedes explicar')
   ) {
-    return { ...RESPUESTA_CAPACIDADES }
+    const disponibles = SECCIONES.filter(s => s.ruta && puedeIrA(s.ruta, rol)).map(s => s.titulo)
+    return { texto: `Puedo explicarte el flujo y acompañarte en las secciones de tu perfil: ${disponibles.join(', ')}. También puedes volver a iniciar el tutorial desde el chat.`, accion: { tipo: 'tour', etiqueta: 'Ver tutorial' } }
   }
 
   if (
     /\b(tutorial|recorrido|guia|guiar|paso a paso|como usar la app|explicame la aplicacion)\b/.test(
       frase,
-    )
+    ) && !SECCIONES.some(s => s.ruta && tokenizar(s.titulo).some(t => tokenizar(frase).includes(t)))
   ) {
     return { ...RESPUESTA_TOUR }
   }
 
-  const tokens = tokenizar(frase)
+  const tokens = [...new Set(tokenizar(frase))]
   let mejorSeccion = null
   let mejorPuntos = 0
 
   for (const seccion of SECCIONES) {
+    if (!seccion.roles?.includes(rol) || (seccion.ruta && !puedeIrA(seccion.ruta, rol))) continue
     const puntos = calificarSeccion(tokens, frase, seccion)
     if (puntos > mejorPuntos) {
       mejorSeccion = seccion
@@ -232,5 +237,41 @@ export function responder(texto = '', rol = null) {
     }
   }
 
+  const guia = obtenerGuia(mejorSeccion.id)
+  if (guia && puedeIrA(guia.ruta, rol)) resultado.guia = { id: mejorSeccion.id, etiqueta: 'Acompáñame paso a paso' }
+  if (mejorSeccion.id === 'cotizaciones') {
+    resultado.texto = 'En Cotizaciones puedes crear una oferta completa con «Solicitud y cotización», o elegir «Cotizar solicitud existente». Te acompaño desde los datos del cliente hasta la revisión y la aceptación.'
+  }
+  return resultado
+}
+
+
+function responderPublico(frase, contexto) {
+  const resultado = { sugerencias: SUGERENCIAS_PUBLICAS }
+  let id = 'consulta'
+  if (/informe|descarg|resultado|encuesta/.test(frase)) {
+    id = 'informe'
+    resultado.texto = contexto.informeDisponible
+      ? 'El informe ya está publicado. ' + (contexto.informeDescargable ? 'Puedes pulsar «Descargar informe PDF» en Resultados e informe.' : 'Abre el enlace privado de tu correo y completa la encuesta si la pantalla lo solicita para habilitar la descarga.')
+      : 'En «Resultados e informe» puedes comprobar su disponibilidad. La descarga se habilita cuando el laboratorio publica el documento y se cumplen los requisitos indicados en la pantalla.'
+  } else if (/inciden|responder|informacion|demora|retras/.test(frase)) {
+    id = 'incidencia'
+    resultado.texto = contexto.incidenciaAbierta
+      ? 'Hay una solicitud de información abierta. Lee «Necesitamos información», escribe tu respuesta y pulsa «Enviar respuesta». Espera la confirmación antes de salir.'
+      : 'Las novedades y demoras aparecen en tu consulta. Si hay una incidencia abierta, verás «Necesitamos información» y podrás escribir al laboratorio desde esa sección.'
+  } else if (/cotiza|precio|pagar|pago|factur/.test(frase)) {
+    resultado.texto = 'La cotización y el pago se coordinan con el laboratorio usando los enlaces e indicaciones que te envíe. Aquí puedes revisar el estado compartido en «Facturación». Micro no crea cotizaciones ni confirma pagos desde la consulta pública.'
+    return resultado
+  } else if (/actualiz|sincron/.test(frase)) {
+    resultado.texto = 'Pulsa «Consultar» otra vez para obtener el avance más reciente. Los estados y novedades cambian cuando el laboratorio registra información; esta página no se actualiza automáticamente.'
+  } else if (/codigo|consulta|muestra|seguimiento|hola|ayuda|guia|tutorial|paso|funciona|flujo|continu/.test(frase)) {
+    resultado.texto = contexto.consultada
+      ? 'Ya tienes una consulta abierta. Revisa la etapa, las novedades y los resultados; te puedo acompañar a responder una incidencia o a descargar el informe cuando esté disponible.'
+      : 'Escribe el código que te entregó el laboratorio y pulsa «Consultar». También puedes abrir el enlace privado que recibiste por correo. Si no tienes el código, solicítalo al laboratorio.'
+  } else {
+    resultado.texto = /gracias/.test(frase) ? '¡Con gusto! Aquí sigo para acompañarte.' : 'Te ayudo con la consulta de tu muestra, las novedades y tu informe. Elige una de estas preguntas para continuar.'
+    return resultado
+  }
+  resultado.guia = { id, etiqueta: 'Guíame paso a paso', publico: true }
   return resultado
 }

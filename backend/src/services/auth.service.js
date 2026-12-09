@@ -10,6 +10,7 @@ function datosPublicos(u) {
     nombre: u.nombre,
     email: u.email,
     rol: u.rol,
+    tutorial: u.tutorial,
     activo: u.activo,
     permiso_editar: u.permiso_editar,
     permiso_eliminar: u.permiso_eliminar,
@@ -73,3 +74,12 @@ async function actualizarPerfil(id, data) {
 }
 
 export { login, me, actualizarPerfil };
+
+// Solo modifica el progreso del usuario autenticado; nunca acepta otro id/rol.
+export async function completarTutorial(id) {
+  const usuario = await Usuario.findOne({ _id: id, eliminado: false, activo: true });
+  if (!usuario) throw httpError(404, 'Usuario no encontrado');
+  usuario.tutorial = { version: 2, rol: usuario.rol, completadoEn: new Date() };
+  await usuario.save();
+  return usuario.tutorial;
+}

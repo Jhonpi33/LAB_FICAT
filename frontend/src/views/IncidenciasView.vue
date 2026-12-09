@@ -221,10 +221,10 @@ const abrirRespuestas = (incidencia) => {
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <AccionesRegistro compacto :principal="celda.row.respuestas?.length
+            <AccionesRegistro v-if="auth.puedeEditar || celda.row.respuestas?.length" compacto :principal="celda.row.respuestas?.length
               ? { id: 'respuestas', icono: 'forum', label: 'Ver respuestas' }
               : { id: 'estado', icono: 'swap_horiz', label: 'Cambiar estado' }"
-              :opciones="celda.row.respuestas?.length ? [{ id: 'estado', icono: 'swap_horiz', label: 'Cambiar estado' }] : []"
+              :opciones="auth.puedeEditar && celda.row.respuestas?.length ? [{ id: 'estado', icono: 'swap_horiz', label: 'Cambiar estado' }] : []"
               @accion="$event === 'respuestas' ? abrirRespuestas(celda.row) : abrirCambioEstado(celda.row)" />
           </q-td>
         </template>

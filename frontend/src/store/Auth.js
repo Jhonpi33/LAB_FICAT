@@ -13,6 +13,7 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { useAsistenteStore } from './Asistente'
 
 export const useAuthStore = defineStore(
   'auth',
@@ -43,6 +44,7 @@ export const useAuthStore = defineStore(
     }
 
     function cerrarSesion() {
+      useAsistenteStore().desconectar()
       token.value = null
       usuario.value = null
     }

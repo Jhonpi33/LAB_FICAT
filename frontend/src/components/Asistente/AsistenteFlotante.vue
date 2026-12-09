@@ -1,21 +1,20 @@
 <script setup>
-/**
- * /components/Asistente/AsistenteFlotante.vue
- *
- * Botón flotante + panel de chat. Se monta dentro de AdminLayout, por lo que
- * solo existe para usuarios autenticados. El avatar es la silueta original
- * (sin la palabra SENA); el botón usa un icono Material estándar.
- */
-import { nextTick, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, nextTick, ref, watch } from 'vue'
+import { post } from '@/services/api.service'
+import { responder } from '@/utils/asistente/motorRespuestas'
+import { useRoute } from 'vue-router'
 
 import { useAsistente } from '@/composables/useAsistente'
 import AvatarAsistente from './AvatarAsistente.vue'
 import BurbujaMensaje from './BurbujaMensaje.vue'
 
-const { asistente, ejecutarAccion, preguntar, sugerir } = useAsistente()
+const { asistente, ejecutarAccion, mostrarPaso } = useAsistente()
 
+const route = useRoute()
+const ayudaActual = computed(() => !asistente.publico && route.meta.titulo ? `¿Cómo uso ${route.meta.titulo}?` : '')
 const texto = ref('')
 const inputRef = ref(null)
+const fabRef = ref(null)
 const scrollRef = ref(null)
 
 function irAlFinal() {
@@ -35,63 +34,117 @@ watch(
   },
 )
 
-watch(() => asistente.mensajes.length, irAlFinal)
+watch(() => asistente.mensajes.at(-1)?.id, irAlFinal)
+watch(() => asistente.pasoGuia, () => { asistente.aviso = '' })
 
+const pensando = ref(false)
+const parcial = ref('')
+let turno = 0
+function cancelar() { turno++; pensando.value = false; parcial.value = '' }
+onBeforeUnmount(cancelar)
+watch(() => asistente.identidad, cancelar, { flush: 'sync' })
+const pausa = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function preguntar(pregunta) {
+  if (pensando.value || parcial.value) return
+  const actual = ++turno
+  asistente.preguntar(pregunta)
+  const mensaje = asistente.mensajes.at(-1)
+  if (mensaje?.autor !== 'bot') return
+  const respuesta = asistente.mensajes.pop()
+  pensando.value = true
+  irAlFinal()
+  try {
+    if (!respuesta.guia && !respuesta.accion && !asistente.guiaActiva) {
+      const datos = await post('/micro/' + (asistente.publico ? 'consulta' : 'interno'), { pregunta }, { timeout: 35000 })
+      if (actual !== turno) return
+      if (datos?.tema) Object.assign(respuesta, responder(datos.tema, asistente.rol, {...asistente.contexto, publico:asistente.publico}))
+    }
+  } catch { /* La guía local sigue disponible. */ }
+  await pausa(320)
+  if (actual !== turno) return
+  pensando.value = false
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const palabra of respuesta.texto.match(/\S+\s*/g) || []) {
+      if (actual !== turno) return
+      parcial.value += palabra
+      irAlFinal()
+      await pausa(23)
+    }
+  }
+  if (actual !== turno) return
+  parcial.value = ''
+  asistente.mensajes.push(respuesta)
+}
+const sugerir = preguntar
 function enviar() {
   const pregunta = texto.value.trim()
-  if (!pregunta) return
+  if (!pregunta || pensando.value || parcial.value) return
   preguntar(pregunta)
   texto.value = ''
   irAlFinal()
 }
 
+async function minimizar() {
+  asistente.cerrarChat()
+  await nextTick()
+  fabRef.value?.$el?.focus?.({ preventScroll: true })
+}
+
 function limpiar() {
+  cancelar()
   asistente.limpiarChat()
   irAlFinal()
 }
 </script>
 
 <template>
+  <Teleport to="body">
   <!-- Botón flotante (abajo a la derecha, como el chat de soporte de Loggro) -->
   <q-btn
-    v-if="!asistente.chatAbierto"
+    v-if="!asistente.chatAbierto && !asistente.tourActivo && !asistente.mostrarBienvenida && !asistente.formulariosAbiertos"
+    ref="fabRef"
     class="asistente-fab"
-    round
-    color="primary"
-    icon="smart_toy"
-    size="18px"
-    aria-label="Abrir asistente LAB_FICAT"
+    no-caps
+    unelevated
+    aria-label="Abrir Micro, asistente del laboratorio"
+    aria-controls="micro-chat"
+    :aria-expanded="asistente.chatAbierto"
     @click="asistente.abrirChat()"
   >
-    <q-tooltip self="top middle">Asistente LAB_FICAT</q-tooltip>
+    <AvatarAsistente :tamaño="64" />
+    <span class="micro-fab-texto"><strong>{{ asistente.guiaActiva ? 'Continuar guía' : 'Soy Micro' }}</strong><small>{{ asistente.guiaActiva ? `Paso ${asistente.pasoGuia + 1} de ${asistente.guiaActiva.pasos.length}` : '¿Te acompaño?' }}</small></span>
+    <q-tooltip self="top middle">Tu compañero de laboratorio</q-tooltip>
   </q-btn>
 
   <!-- Panel de chat -->
   <section
-    v-else
+    v-if="asistente.chatAbierto && !asistente.tourActivo && !asistente.mostrarBienvenida && !asistente.formulariosAbiertos"
+    id="micro-chat"
     class="asistente-panel"
     tabindex="-1"
     aria-label="Chat del asistente LAB_FICAT"
-    @keydown.esc="asistente.cerrarChat()"
+    @keydown.esc="minimizar"
   >
     <header class="asistente-panel__cabecera">
-      <AvatarAsistente :tamaño="32" class="avatar-cabecera" />
+      <AvatarAsistente :tamaño="52" class="avatar-cabecera" />
       <div class="asistente-panel__titulos">
-        <strong>Asistente LAB_FICAT</strong>
-        <small>Solo responde sobre esta aplicación</small>
+        <strong>Micro <span class="micro-en-linea" aria-hidden="true">●</span></strong>
+        <small>{{ asistente.publico ? 'Te acompaño en tu consulta' : 'Tu compañero de laboratorio' }}</small>
       </div>
       <q-btn
         flat
         dense
         round
-        icon="close"
+        icon="remove"
         color="white"
-        aria-label="Cerrar chat"
-        @click="asistente.cerrarChat()"
+        aria-label="Minimizar chat"
+        @click="minimizar"
       />
     </header>
 
-    <div ref="scrollRef" class="asistente-panel__mensajes" aria-live="polite">
+    <div v-if="asistente.aviso" class="micro-aviso" role="status">{{ asistente.aviso }}</div>
+    <div ref="scrollRef" class="asistente-panel__mensajes" aria-live="polite" role="log" aria-label="Conversación con Micro">
+      <p class="micro-privacidad">Guías de LAB FICAT · Tú decides cada acción</p>
       <BurbujaMensaje
         v-for="mensaje in asistente.mensajes"
         :key="mensaje.id"
@@ -99,16 +152,31 @@ function limpiar() {
         @accion="ejecutarAccion"
         @sugerir="sugerir"
       />
+      <div v-if="pensando" role="status" class="micro-pensando"><AvatarAsistente :tamaño="44" /><span>Micro está pensando</span><q-spinner-dots size="24px" /></div>
+      <div v-if="parcial" aria-hidden="true" class="micro-parcial">{{ parcial }}</div>
     </div>
 
+    <section v-if="asistente.guiaActiva" class="micro-guia" aria-label="Guía en curso" aria-live="polite">
+      <div class="micro-guia__barra"><span>{{ asistente.guiaActiva.titulo }}</span><q-btn flat dense round icon="close" size="sm" aria-label="Cerrar guía" @click="asistente.cerrarGuia()" /></div>
+      <q-linear-progress :value="(asistente.pasoGuia + 1) / asistente.guiaActiva.pasos.length" color="primary" rounded />
+      <small>Paso {{ asistente.pasoGuia + 1 }} de {{ asistente.guiaActiva.pasos.length }}</small>
+      <strong>{{ asistente.pasoAcompanamiento.titulo }}</strong>
+      <p>{{ asistente.pasoAcompanamiento.texto }}</p>
+      <div class="micro-guia__botones">
+        <q-btn v-if="asistente.pasoGuia" flat dense no-caps label="Anterior" @click="asistente.retrocederGuia()" />
+        <q-btn v-if="asistente.pasoAcompanamiento.ancla || asistente.pasoAcompanamiento.ruta" flat dense no-caps label="Mostrar" @click="mostrarPaso" />
+        <q-btn unelevated dense no-caps color="primary" :label="asistente.pasoGuia === asistente.guiaActiva.pasos.length - 1 ? 'Terminar guía' : 'Ya lo hice'" @click="asistente.avanzarGuia()" />
+      </div>
+    </section>
     <footer class="asistente-panel__pie">
+      <q-btn v-if="ayudaActual" flat dense no-caps color="primary" icon="help_outline" :label="`Ayuda en ${route.meta.titulo}`" @click="sugerir(ayudaActual)" class="q-mb-xs" />
       <div class="asistente-panel__acciones">
         <q-btn
           class="chip-asistente"
           dense
           no-caps
           icon="map"
-          label="Ver tutorial"
+          :label="asistente.publico ? 'Guía de consulta' : 'Ver tutorial'"
           @click="asistente.reiniciarTour()"
         />
         <q-btn
@@ -126,7 +194,8 @@ function limpiar() {
         v-model="texto"
         outlined
         dense
-        placeholder="Pregunta sobre la app…"
+        :placeholder="asistente.publico ? '¿Cómo veo mi informe?' : '¿Cómo hago una cotización?'"
+        maxlength="1000"
         aria-label="Escribe tu pregunta"
         @keyup.enter="enviar"
       >
@@ -137,7 +206,7 @@ function limpiar() {
             flat
             icon="send"
             color="primary"
-            :disable="!texto.trim()"
+            :disable="!texto.trim() || pensando || !!parcial"
             aria-label="Enviar pregunta"
             @click="enviar"
           />
@@ -145,6 +214,7 @@ function limpiar() {
       </q-input>
     </footer>
   </section>
+  </Teleport>
 </template>
 
 <style scoped lang="scss">
@@ -152,7 +222,12 @@ function limpiar() {
   position: fixed;
   right: 22px;
   bottom: 76px;
-  z-index: 3000;
+  z-index: 6001;
+  background: white;
+  color: #174d39;
+  border: 1px solid #c9e5d4;
+  border-radius: 24px;
+  padding: 4px 16px 4px 4px;
   box-shadow: 0 10px 28px rgba(27, 94, 32, 0.34), 0 0 0 4px rgba(255, 255, 255, 0.75);
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -165,11 +240,11 @@ function limpiar() {
   position: fixed;
   right: 22px;
   bottom: 76px;
-  z-index: 3001;
+  z-index: 6002;
   display: flex;
   flex-direction: column;
-  width: 372px;
-  height: min(540px, calc(100vh - 110px));
+  width: 400px;
+  height: min(720px, calc(100dvh - 110px));
   border-radius: 16px;
   overflow: hidden;
   background: #f8fbf8;
@@ -190,7 +265,7 @@ function limpiar() {
   // El logo es verde; sobre el verde de la cabecera se vuelve blanco para que
   // se vea sin necesidad de añadirle un marco.
   :deep(.avatar-cabecera) {
-    filter: brightness(0) invert(1);
+    filter: none;
   }
 }
 
@@ -285,7 +360,7 @@ function limpiar() {
     right: 12px;
     bottom: 72px;
     width: auto;
-    height: min(70vh, 560px);
+    height: min(740px, calc(100dvh - 92px));
   }
 }
 
@@ -299,3 +374,21 @@ function limpiar() {
   }
 }
 </style>
+
+<style scoped>
+.micro-fab-texto { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.4; margin-left: 8px; }
+.micro-fab-texto strong { font-size: 14px; }
+.micro-fab-texto small { font-size: 11px; font-weight: 400; }
+.micro-en-linea { color: #a4f0ba; font-size: 9px; vertical-align: middle; margin-left: 4px; }
+.micro-privacidad { color: #637467; font-size: 10px; text-align: center; margin: 0 0 16px; }
+.micro-aviso { background: #fff3cd; color: #604c15; font-size: 12px; padding: 8px 14px; }
+.micro-guia { flex: 0 1 auto; overflow-y: auto; max-height: 42%; padding: 10px 16px; border-top: 1px solid #c7dfce; background: #edf7f0; color: #174d39; }
+.micro-guia__barra, .micro-guia__botones { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.micro-guia__barra { font-size: 12px; font-weight: 700; }
+.micro-guia small { display: block; font-size: 10px; margin-top: 7px; }
+.micro-guia strong { display: block; font-size: 14px; }
+.micro-guia p { font-size: 12px; line-height: 1.5; margin: 6px 0 10px; }
+@media (max-width: 600px) { .micro-fab-texto { display: none; } .asistente-fab { padding: 3px; } }
+</style>
+
+<style scoped>.micro-pensando{display:flex;align-items:center;gap:8px;color:#24563a}.micro-parcial{background:white;padding:12px;border-radius:12px;white-space:pre-line}</style>

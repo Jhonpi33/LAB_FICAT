@@ -185,7 +185,7 @@ const abrirHistorial = (factura) => {
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
             <AccionesRegistro compacto :principal="{ id: 'historial', icono: 'history', label: 'Ver historial' }"
-              :opciones="celda.row.estado === 'generada' ? [{ id: 'estado', icono: 'arrow_forward', label: 'Cambiar estado' }] : []"
+              :opciones="auth.esAdmin && celda.row.estado === 'generada' ? [{ id: 'estado', icono: 'arrow_forward', label: 'Cambiar estado' }] : []"
               @accion="$event === 'historial' ? abrirHistorial(celda.row) : abrirCambioEstado(celda.row)" />
           </q-td>
         </template>

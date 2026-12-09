@@ -15,9 +15,12 @@
 // genera a partir de $primary (ver variables.scss): UNA sola fuente de verdad.
 // =============================================================================
 :root {
-  --bandeja-fondo: linear-gradient(180deg, #edf6ed 0%, #f9fdf9 45%, #fff 100%);
-  --bandeja-verde: linear-gradient(135deg, #43a047 0%, #2e7d32 55%, #1b5e20 100%);
-  --bandeja-borde: #d7ead7;
+  --bandeja-fondo: #f3f7f4;
+  --bandeja-verde: linear-gradient(135deg, #2f8a55 0%, #287849 100%);
+  --bandeja-borde: #dce8df;
+  --superficie-app: #ffffff;
+  --superficie-suave: #edf4ef;
+  --texto-app: #20352a;
   --color_button: var(--q-primary, #2e7d32);
   --color_box: var(--q-primary, #2e7d32);
   --color_header: var(--q-primary, #2e7d32);
@@ -39,10 +42,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   overflow-x: hidden;
-  background:
-    radial-gradient(ellipse at 8% 0%, rgba(46, 125, 50, 0.075), transparent 34rem),
-    radial-gradient(ellipse at 98% 17%, rgba(38, 166, 154, 0.045), transparent 30rem),
-    $color-fondo-app;
+  background: var(--bandeja-fondo);
   font-family: 'Roboto', 'Segoe UI', sans-serif;
   color: $texto-principal;
   -webkit-font-smoothing: antialiased;
@@ -105,13 +105,13 @@ html {
 // =============================================================================
 .contenedor-app {
   width: 100%;
-  max-width: $ancho-maximo-contenido;
+  max-width: min(100%, 1680px);
   margin: 0 auto;
-  padding: clamp(6px, 0.8vw, 12px) clamp(16px, 3vw, 34px) 58px;
+  padding: clamp(14px, 1.8vw, 30px) clamp(18px, 3.2vw, 64px) clamp(56px, 5vw, 88px);
 }
 
 .titulo-vista {
-  font-size: clamp(1.65rem, 2.6vw, 2.35rem);
+  font-size: clamp(1.65rem, 1.35rem + 1.1vw, 2.65rem);
   font-weight: 760;
   line-height: 1.2;
   margin: 0;
@@ -130,7 +130,20 @@ html {
 
 // Elementos compartidos por las vistas de gestión y los formularios públicos.
 .q-page, .public-page, .pagina-formulario {
-  background-image: var(--bandeja-fondo);
+  background-color: var(--bandeja-fondo) !important;
+  background-image: none !important;
+}
+.q-layout { background: var(--bandeja-fondo); }
+
+:root { --escala-ui: clamp(1rem, .94rem + .22vw, 1.22rem); }
+body { font-size: var(--escala-ui); }
+.q-page-container { min-width: 0; }
+@media (min-width: 1600px) { .contenedor-app { padding-inline: clamp(54px, 5vw, 100px); } }
+@media (max-width: 900px) { .contenedor-app { padding: 16px clamp(16px, 3vw, 28px) 76px; } }
+@media (max-width: 600px) {
+  .contenedor-app { padding: 14px 14px 82px; }
+  .titulo-vista { font-size: clamp(1.45rem, 6vw, 1.9rem); }
+  .q-page, .public-page, .pagina-formulario { min-height: calc(100dvh - 112px); }
 }
 
 .barra-bandeja,

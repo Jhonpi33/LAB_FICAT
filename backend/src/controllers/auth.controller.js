@@ -29,3 +29,8 @@ async function actualizarPerfil(req, res, next) {
 }
 
 export { login, me, actualizarPerfil };
+
+export async function completarTutorial(req, res, next) {
+  try { return ok(res, await service.completarTutorial(req.usuario.id), 'Recorrido completado'); }
+  catch (error) { next(error); }
+}

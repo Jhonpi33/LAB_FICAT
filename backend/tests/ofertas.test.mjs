@@ -194,6 +194,24 @@ try {
   assert.equal((await api('/pagos', 'POST', { cotizacion_id: interno.datos.cotizacion, referencia: 'INT-01' })).status, 409);
   assert.equal((await api('/muestras', 'POST', { ...datosMuestra, solicitud_id: idInterno })).status, 200);
   assert.equal(await CorreoOferta.countDocuments({ solicitud: idInterno, evento: 'produccion' }), 0);
+  // Los formatos internos se deben guardar y volver a descargar sin perder los datos.
+  for (const tipo of ['orden', 'maestro']) {
+    const rutaFormato = `/formatos/${tipo}/${muestra._id}`;
+    const inicialFormato = await api(rutaFormato);
+    assert.equal(inicialFormato.status, 200);
+    assert.equal(inicialFormato.datos.valores.B8, muestra.codigo);
+    assert.ok(inicialFormato.datos.valores.A8);
+    if (tipo === 'maestro') assert.equal(inicialFormato.datos.valores.C8, input.cliente.nombre);
+    assert.equal((await api(rutaFormato+'/pdf')).status, 404);
+    const valores = { ...inicialFormato.datos.valores };
+    assert.equal((await api(rutaFormato,'PUT',valores)).status, 200);
+    assert.equal((await api(rutaFormato)).datos.guardado, true);
+    const pdf = await descargar(rutaFormato+'/pdf');
+    assert.equal(pdf.subarray(0,4).toString(), '%PDF');
+    await writeFile(`/tmp/labficat-${tipo}-prueba.pdf`, pdf);
+    assert.equal((await api(rutaFormato,'PUT',{...valores,B8:'X'.repeat(181)})).status, 400);
+    assert.equal((await api(rutaFormato)).datos.valores.B8, muestra.codigo);
+  }
   console.log('OK: solicitud, firma y rechazo, pago individual, recepción, análisis, informe y correos con proveedor simulado.');
 } finally {
   globalThis.fetch = originalFetch;
