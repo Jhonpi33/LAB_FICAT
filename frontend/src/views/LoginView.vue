@@ -249,8 +249,6 @@ const iniciarSesion = async () => {
               />
             </q-card-actions>
           </q-form>
-          <q-btn flat no-caps color="primary" to="/crear-cuenta" label="Crear cuenta" class="q-ma-sm"/>
-
           <q-separator />
 
           <q-card-section class="text-caption texto-suave">

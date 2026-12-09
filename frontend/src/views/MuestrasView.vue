@@ -516,8 +516,13 @@ function ejecutarAccionMuestra(muestra, accion) {
   }
 
   &__toggle {
-    justify-content: space-between;
-    padding: 0 4px;
+    // left-label invierte el orden (row-reverse): frase primero, interruptor
+    // a su lado. width/align-self anulan el width:100% de .form-dialog > *
+    // para que la pareja quede pegada al borde IZQUIERDO (no al derecho).
+    width: auto;
+    align-self: flex-start;
+    gap: 3px; // aún más pegado a la frase
+    padding: 0;
   }
 }
 

@@ -5,7 +5,7 @@
  *
  * Estructura inspirada en dashboards SaaS modernos:
  *   encabezado con selector de período → KPIs con deltas → gráfica de área de
- *   ingresos → donut de solicitudes → heatmap de actividad → últimas
+ *   ingresos → barras de solicitudes → heatmap de actividad → últimas
  *   solicitudes con filtros → muestras por estado → accesos a módulos.
  *
  * Los datos salen de los mismos listados que usan las vistas; aquí se cuentan,
@@ -363,7 +363,7 @@ const ticksIngresos = computed(() => {
   })
 })
 
-// --- Gráfica 2: solicitudes por estado (donut SVG) ---------------------------------
+// --- Gráfica 2: solicitudes por estado (barras horizontales) ---------------------
 const ESTADOS_SOLICITUD = [
   { value: 'pendiente', label: 'Pendiente', color: '#b0b7b1' },
   { value: 'cotizada', label: 'Cotizada', color: '#81c784' },
@@ -566,44 +566,28 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
             </q-card>
           </div>
 
-          <!-- Donut: solicitudes por estado -->
+          <!-- Barras: solicitudes por estado -->
           <div :class="auth.esAdmin ? 'col-12 col-lg-5' : 'col-12'">
-            <q-card flat v-aparecer="100" class="tarjeta-luz full-height">
-              <q-card-section>
+            <q-card flat v-aparecer="100" class="tarjeta-luz full-height tarjeta-donut">
+              <q-card-section class="seccion-donut">
                 <div class="titulo-seccion q-mb-md">Solicitudes por estado</div>
 
-                <div class="row items-center">
-                  <div class="donut-contenedor">
-                    <svg viewBox="0 0 42 42" class="donut">
-                      <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#eef1ee" stroke-width="5" />
-                      <circle
-                        v-for="(seg, i) in distribucionSolicitudes"
-                        :key="i"
-                        class="donut-seg"
-                        cx="21"
-                        cy="21"
-                        r="15.9155"
-                        fill="transparent"
-                        :stroke="seg.color"
-                        stroke-width="5"
-                        :stroke-dasharray="`${seg.pct} ${100 - seg.pct}`"
-                        :stroke-dashoffset="25 - seg.inicio"
-                      />
-                    </svg>
-                    <div class="donut-centro">
-                      <div class="donut-centro__numero">{{ totalSolicitudes }}</div>
-                      <div class="donut-centro__texto">solicitudes</div>
+                <div class="estados-fila">
+                  <!-- Total (antes iba en el centro del donut) -->
+                  <div class="estados__total"><b>{{ totalSolicitudes }}</b> solicitudes</div>
+
+                  <!-- Barras horizontales: una fila por estado -->
+                  <div class="estados">
+                    <div class="estado-fila" v-for="seg in distribucionSolicitudes" :key="seg.value">
+                      <span class="estado-fila__punto" :style="{ background: seg.color }" />
+                      <span class="estado-fila__label">{{ seg.label }}</span>
+                      <div class="estado-fila__pista">
+                        <div class="estado-fila__relleno" :style="{ width: seg.pct + '%', background: seg.color }" />
+                      </div>
+                      <span class="estado-fila__valor">{{ seg.cantidad }}</span>
+                      <span class="estado-fila__pct">{{ seg.pct }}%</span>
                     </div>
                   </div>
-
-                  <ul class="leyenda q-ml-md">
-                    <li v-for="seg in distribucionSolicitudes" :key="seg.value">
-                      <span class="leyenda__punto" :style="{ background: seg.color }" />
-                      <span class="leyenda__label">{{ seg.label }}</span>
-                      <span class="leyenda__valor">{{ seg.cantidad }}</span>
-                      <span class="leyenda__pct">{{ seg.pct }}%</span>
-                    </li>
-                  </ul>
                 </div>
               </q-card-section>
             </q-card>
@@ -972,86 +956,97 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
   height: auto;
 }
 
-// --- Donut ----------------------------------------------------------------------------
-.donut-contenedor {
-  position: relative;
-  width: 165px;
-  height: 165px;
-  flex-shrink: 0;
-}
-
-.donut {
-  width: 100%;
-  height: 100%;
-}
-
-.donut circle {
-  transition:
-    stroke-dasharray 0.9s cubic-bezier(0.22, 0.9, 0.35, 1),
-    stroke-dashoffset 0.9s cubic-bezier(0.22, 0.9, 0.35, 1);
-}
-
-.donut-centro {
-  position: absolute;
-  inset: 0;
+// --- Solicitudes por estado (barras horizontales) -------------------------------
+// La tarjeta se estira a la altura de "Ingresos" (full-height). En vez de
+// recortar, el bloque de estados se centra verticalmente en el espacio
+// que sobra; si no sobra (pantallas chicas), no cambia nada.
+.tarjeta-donut {
   display: flex;
   flex-direction: column;
-  align-items: center;
+}
+
+.seccion-donut {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+// Bloque centrado verticalmente en el espacio que sobra de la tarjeta
+.estados-fila {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
+  gap: 14px;
 }
 
-.donut-centro__numero {
-  font-size: 26px;
-  font-weight: 800;
-  color: #14261a;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.donut-centro__texto {
+// Total: antes iba en el centro del donut
+.estados__total {
+  text-align: right;
   font-size: 11px;
   color: #8a978d;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-}
 
-.leyenda {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  flex: 1;
-  min-width: 0;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
+  b {
+    font-size: 15px;
+    color: #14261a;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-.leyenda__punto {
+// --- Barras horizontales (una fila por estado) -------------------------------
+.estados {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.estado-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.estado-fila__punto {
   width: 10px;
   height: 10px;
   border-radius: 3px;
   flex-shrink: 0;
 }
 
-.leyenda__label {
-  flex: 1;
+.estado-fila__label {
+  width: 92px;
+  flex-shrink: 0;
   color: #4d594f;
 }
 
-.leyenda__valor {
-  font-weight: 700;
-  color: #14261a;
+.estado-fila__pista {
+  flex: 1;
+  min-width: 60px;
+  height: 10px;
+  border-radius: 999px;
+  background: #eef1ee;
+  overflow: hidden;
 }
 
-.leyenda__pct {
-  width: 42px;
+.estado-fila__relleno {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.22, 0.9, 0.35, 1);
+}
+
+.estado-fila__valor {
+  width: 26px;
+  text-align: right;
+  font-weight: 700;
+  color: #14261a;
+  font-variant-numeric: tabular-nums;
+}
+
+.estado-fila__pct {
+  width: 44px;
   text-align: right;
   font-size: 12px;
   font-weight: 700;
@@ -1316,7 +1311,7 @@ const prioridadColor = (p) => ({ alta: 'texto-alta', media: 'texto-media', baja:
     animation: none !important;
   }
 
-  .donut circle,
+  .estado-fila__relleno,
   .barra__fill {
     transition: none !important;
   }
