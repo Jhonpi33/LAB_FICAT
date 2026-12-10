@@ -169,7 +169,7 @@ function limpiar() {
       </div>
     </section>
     <footer class="asistente-panel__pie">
-      <q-btn v-if="ayudaActual" flat dense no-caps color="primary" icon="help_outline" :label="`Ayuda en ${route.meta.titulo}`" @click="sugerir(ayudaActual)" class="q-mb-xs" />
+      <q-btn v-if="ayudaActual" flat dense no-caps color="primary" icon="support_agent" :label="`Soporte en ${route.meta.titulo}`" @click="sugerir(ayudaActual)" class="q-mb-xs" />
       <div class="asistente-panel__acciones">
         <q-btn
           class="chip-asistente"

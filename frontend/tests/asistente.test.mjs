@@ -67,6 +67,23 @@ test('consulta pública aísla conversación, contexto y acciones internas aunqu
   s.desconectar(); assert.equal(s.mensajes.length, 0)
 })
 
+test('cambiar a consulta pública y volver conserva la conversación privada sin repetir bienvenida', () => {
+  memoria.clear()
+  const s = store()
+  s.configurar(encargado, { guardarTutorial: async () => {} })
+  s.omitirTour()
+  s.preguntar('¿Cómo funciona el flujo?')
+  const mensajesPrivados = s.mensajes.length
+  s.configurar({}, { publico: true })
+  assert.equal(s.mensajes.length, 1)
+  s.preguntar('¿Cómo consulto mi muestra?')
+  assert.ok(s.mensajes.length > 1)
+  s.configurar(encargado)
+  assert.equal(s.mensajes.length, mensajesPrivados)
+  assert.equal(s.mostrarBienvenida, false)
+  assert.match(s.mensajes.at(-1).texto, /flujo|laboratorio|solicitud/i)
+})
+
 test('guía conserva paso entre preguntas y no registra operaciones al avanzar', () => {
   const s = store(); s.configurar(encargado)
   assert.equal(s.iniciarGuia('cotizaciones'), true)

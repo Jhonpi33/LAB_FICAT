@@ -5,7 +5,12 @@ import { bienvenida, obtenerGuia, VERSION_TUTORIAL } from '../data/asistente/gui
 import { puedeIrA, responder } from '../utils/asistente/motorRespuestas.js'
 
 let secuencia = 0
+const sesiones = new Map()
+let instanciaActual = null
 export const useAsistenteStore = defineStore('asistente', () => {
+  const instancia = Symbol('micro-store')
+  if (instanciaActual && instanciaActual !== instancia) sesiones.clear()
+  instanciaActual = instancia
   const identidad = ref('')
   const nombre = ref('')
   const rol = ref(null)
@@ -31,28 +36,39 @@ export const useAsistenteStore = defineStore('asistente', () => {
   const pasoAcompanamiento = computed(() => guiaActiva.value?.pasos[pasoGuia.value])
 
   function desconectar() {
+    sesiones.clear()
     identidad.value = ''; nombre.value = ''; rol.value = null; mensajes.value = []; contexto.value = {}; guiaActiva.value = null; chatAbierto.value = false; mostrarBienvenida.value = false; tourActivo.value = false; aviso.value = ''; guardarRemoto = null
   }
   function limpiarChat() { mensajes.value = [bienvenida(rol.value, nombre.value, publico.value)] }
   function configurar(usuario = {}, opciones = {}) {
-    // El store anterior persistía conversaciones de forma global. No se reutilizan.
-    try { localStorage.removeItem('asistente') } catch { /* almacenamiento opcional */ }
     const esPublico = !!opciones.publico
     const id = esPublico ? 'publico' : `${usuario.id || usuario._id}:${usuario.rol}`
+    let restaurada = false
     if (identidad.value !== id) {
+      if (identidad.value) sesiones.set(identidad.value, {
+        publico: publico.value, rol: rol.value, nombre: nombre.value, puedeEditar: puedeEditar.value,
+        mensajes: mensajes.value, contexto: contexto.value, chatAbierto: chatAbierto.value,
+        tourActivo: tourActivo.value, tourCompletado: tourCompletado.value, pasoActual: pasoActual.value,
+        guiaActiva: guiaActiva.value, pasoGuia: pasoGuia.value, aviso: aviso.value,
+      })
       identidad.value = id
-      publico.value = esPublico
-      rol.value = esPublico ? 'publico' : usuario.rol
-      nombre.value = esPublico ? '' : usuario.nombre || ''
-      chatAbierto.value = false
-      mostrarBienvenida.value = false
-      tourActivo.value = false
-      pasoActual.value = 0
-      guiaActiva.value = null
-      pasoGuia.value = 0
-      contexto.value = {}
-      aviso.value = ''
-      limpiarChat()
+      const guardada = sesiones.get(id)
+      if (guardada) {
+        restaurada = true
+        publico.value = guardada.publico; rol.value = guardada.rol; nombre.value = guardada.nombre
+        puedeEditar.value = guardada.puedeEditar; mensajes.value = guardada.mensajes
+        contexto.value = guardada.contexto; chatAbierto.value = guardada.chatAbierto
+        tourActivo.value = guardada.tourActivo; tourCompletado.value = guardada.tourCompletado
+        pasoActual.value = guardada.pasoActual; guiaActiva.value = guardada.guiaActiva
+        pasoGuia.value = guardada.pasoGuia; aviso.value = guardada.aviso
+        mostrarBienvenida.value = false
+      } else {
+        publico.value = esPublico; rol.value = esPublico ? 'publico' : usuario.rol
+        nombre.value = esPublico ? '' : usuario.nombre || ''
+        chatAbierto.value = false; mostrarBienvenida.value = false; tourActivo.value = false
+        pasoActual.value = 0; guiaActiva.value = null; pasoGuia.value = 0; contexto.value = {}; aviso.value = ''
+        limpiarChat()
+      }
     }
     puedeEditar.value = !esPublico && (usuario.rol === 'admin' || usuario.permiso_editar === true)
     guardarRemoto = opciones.guardarTutorial || null
@@ -60,7 +76,7 @@ export const useAsistenteStore = defineStore('asistente', () => {
     let local = false
     try { local = localStorage.getItem(claveTutorial) === 'completado' } catch { /* almacenamiento opcional */ }
     tourCompletado.value = local || usuario.tutorial?.version === VERSION_TUTORIAL && usuario.tutorial?.rol === usuario.rol
-    if (!esPublico && !tourCompletado.value && !tourActivo.value) mostrarBienvenida.value = true
+    if (!restaurada && !esPublico && !tourCompletado.value && !tourActivo.value) mostrarBienvenida.value = true
   }
   function comenzarTour() {
     if (publico.value) return iniciarGuia('consulta', true)
