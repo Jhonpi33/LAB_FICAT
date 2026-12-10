@@ -78,11 +78,23 @@ function volver() {
   router.replace({ name: auth.estaAutenticado ? 'panel' : 'login' })
 }
 
+// Baja suave hasta el resultado de la consulta (o hasta el aviso de error).
+async function enfocarResultado(nodo) {
+  await nextTick()
+  const elemento = nodo?.value
+  if (!elemento) return
+  elemento.scrollIntoView({
+    behavior: prefiereMenosMovimiento() ? 'auto' : 'smooth',
+    block: 'start',
+  })
+}
+
 async function buscar() {
   if (!/^\d{4}-\d{4}$/.test(codigoNormalizado.value)) {
     error.value = 'Escribe el código con el formato 0042-2026.'
     errorFormato.value = true
     muestra.value = null
+    await enfocarResultado(formularioConsulta)
     return
   }
 
@@ -101,6 +113,7 @@ async function buscar() {
     error.value = causa.mensaje
   } finally {
     cargando.value = false
+    await enfocarResultado(muestra.value ? resultados : avisoError)
   }
 }
 
@@ -128,6 +141,8 @@ watch(
 
 const heroTexto = ref(null)
 const resultados = ref(null)
+const formularioConsulta = ref(null)
+const avisoError = ref(null)
 const animaciones = []
 
 function prefiereMenosMovimiento() {
@@ -204,15 +219,18 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="public-container" :class="{ 'public-container--inicio': !muestra }">
-      <section class="consulta-hero q-mb-xl">
+      <section class="consulta-hero q-mb-lg">
         <div ref="heroTexto" class="consulta-hero__texto">
-          <div class="text-overline text-primary" data-entrada>Consulta sin cuenta</div>
+          <div v-if="!auth.estaAutenticado" class="text-overline text-primary" data-entrada>
+            Consulta sin cuenta
+          </div>
           <h1 class="consulta-hero__titulo q-mt-sm q-mb-sm" data-entrada>
             Sigue el estado de tu muestra
           </h1>
           <p class="muted" data-entrada>Escribe el código que recibiste al entregar tu muestra.</p>
 
           <form
+            ref="formularioConsulta"
             class="consulta-hero__form q-mt-md"
             data-entrada
             @submit.prevent="buscar"
@@ -243,34 +261,6 @@ onBeforeUnmount(() => {
         <ConsultaHero :activo="cargando" class="consulta-hero__arte" />
       </section>
 
-      <!-- Formulario de contacto embebido: se rellena aquí mismo al entrar a consulta -->
-      <section class="formulario-embebido q-mb-xl">
-        <div class="text-subtitle1 text-weight-medium q-mb-xs">
-          <q-icon name="description" color="primary" class="q-mr-xs" />
-          Formulario de contacto LABFICAT
-        </div>
-        <p class="muted q-mb-sm">
-          Canal de comunicación directa con el laboratorio: envía solicitudes
-          generales, novedades, sugerencias o solicita la creación de tu cuenta
-          de usuario. Los reciben los administradores y personal encargado,
-          quienes darán seguimiento a tu solicitud.
-        </p>
-        <div class="formulario-embebido__marco">
-          <iframe
-            :src="FORM_URL"
-            title="Formulario de contacto LABFICAT"
-            allow="clipboard-write"
-            allowfullscreen
-            style="display: block; width: 100%; height: 78vh; min-height: 640px; border: 0; background: #fff"
-            @load="formCargando = false"
-          />
-          <q-inner-loading :showing="formCargando" color="primary">
-            <q-spinner-dots size="40px" />
-            <div class="text-caption q-mt-sm">Cargando formulario…</div>
-          </q-inner-loading>
-        </div>
-      </section>
-
       <div v-if="cargando" class="q-card tarjeta panel carga-muestra" aria-live="polite">
         <q-spinner-dots color="primary" size="34px" />
         <div>
@@ -279,16 +269,12 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <q-banner
-        v-else-if="error && !muestra && !errorFormato"
-        class="status-danger q-mb-lg"
-        rounded
-        role="alert"
-        aria-live="assertive"
-      >
-        <template #avatar><q-icon name="error_outline" /></template>
-        {{ error }}
-      </q-banner>
+      <div v-else-if="error && !muestra && !errorFormato" ref="avisoError">
+        <q-banner class="status-danger q-mb-lg" rounded role="alert" aria-live="assertive">
+          <template #avatar><q-icon name="error_outline" /></template>
+          {{ error }}
+        </q-banner>
+      </div>
 
       <div v-if="muestra" ref="resultados" class="resultados">
         <section class="q-card tarjeta panel q-mb-lg">
@@ -366,7 +352,35 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <p class="text-caption muted q-mt-xl">La consulta muestra únicamente información autorizada para compartir.</p>
+      <p class="text-caption muted q-mt-md q-mb-lg">La consulta muestra únicamente información autorizada para compartir.</p>
+
+      <!-- Formulario de contacto embebido: se rellena aquí mismo al entrar a consulta -->
+      <section class="formulario-embebido q-mb-xl">
+        <div class="text-subtitle1 text-weight-medium q-mb-xs">
+          <q-icon name="description" color="primary" class="q-mr-xs" />
+          Formulario de contacto LABFICAT
+        </div>
+        <p class="muted q-mb-sm">
+          Canal de comunicación directa con el laboratorio: envía solicitudes
+          generales, novedades, sugerencias o solicita la creación de tu cuenta
+          de usuario. Los reciben los administradores y personal encargado,
+          quienes darán seguimiento a tu solicitud.
+        </p>
+        <div class="formulario-embebido__marco">
+          <iframe
+            :src="FORM_URL"
+            title="Formulario de contacto LABFICAT"
+            allow="clipboard-write"
+            allowfullscreen
+            style="display: block; width: 100%; height: 78vh; min-height: 640px; border: 0; background: #fff"
+            @load="formCargando = false"
+          />
+          <q-inner-loading :showing="formCargando" color="primary">
+            <q-spinner-dots size="40px" />
+            <div class="text-caption q-mt-sm">Cargando formulario…</div>
+          </q-inner-loading>
+        </div>
+      </section>
     </div>
 
     <div class="particulas-ascendentes" aria-hidden="true">
@@ -589,6 +603,17 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: 360px;
   justify-self: end;
+}
+
+// En pantallas anchas el arte va a la derecha. Su SVG es cuadrado
+// (viewBox 360×360) y el matraz termina en y≈316, así que sobran ~44px de
+// espacio vacío por debajo: al ser la columna más alta alargaba la sección
+// y dejaba un gran hueco entre el botón Consultar y lo que sigue. Se
+// recortan para que el vacío quede solo de los márgenes.
+@media (min-width: 769px) {
+  .consulta-hero__arte {
+    margin-bottom: -36px;
+  }
 }
 
 // Formulario de contacto embebido (Microsoft Forms) dentro de la consulta
