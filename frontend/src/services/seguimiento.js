@@ -19,3 +19,20 @@ export async function responderIncidencia(id, mensaje) {
 export async function enviarEncuesta({ codigo, calificacion, comentario }) {
   return post('/publico/encuestas', { codigo, calificacion, comentario })
 }
+
+/**
+ * Registra el formulario de contacto/ingreso de la sección de seguimiento.
+ * El backend guarda en MongoDB y dispara el reenvío al formulario oficial de
+ * Microsoft Forms EN SEGUNDO PLANO: esta llamada responde de inmediato con
+ * { id, envio: 'pendiente' }. El avance llega por socket
+ * (seguimiento:progreso / seguimiento:resultado, filtrado por cliente_id) y,
+ * como respaldo, se puede consultar con obtenerEstadoEnvio(id).
+ */
+export async function enviarFormularioContacto(datos) {
+  return post('/publico/seguimiento', datos)
+}
+
+/** Estado del reenvío a Microsoft Forms (respaldo del socket). */
+export async function obtenerEstadoEnvio(id) {
+  return get(`/publico/seguimiento/${encodeURIComponent(id)}/estado`)
+}

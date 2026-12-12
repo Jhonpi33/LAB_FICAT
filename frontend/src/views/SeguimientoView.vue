@@ -11,7 +11,9 @@ import { animate, stagger } from 'animejs'
 import { useRoute, useRouter } from 'vue-router'
 
 import ConsultaHero from '@/components/ConsultaHero.vue'
+import FormularioContacto from '@/components/FormularioContacto.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { useFormularioSeguimiento } from '@/composables/useFormularioSeguimiento'
 import { obtenerMuestraPublica, responderIncidencia } from '@/services/seguimiento'
 import { useAuthStore } from '@/store/Auth'
 import { formatDate } from '@/utils/formatDate'
@@ -19,6 +21,11 @@ import { formatDate } from '@/utils/formatDate'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const {
+  estado: estadoSeguimiento,
+  puedeConsultar,
+  registrarVistaEnProceso,
+} = useFormularioSeguimiento()
 
 const code = ref(route.params.codigo || '')
 const muestra = ref(null)
@@ -27,9 +34,8 @@ const errorFormato = ref(false)
 const cargando = ref(false)
 const respuesta = ref('')
 const enviado = ref(false)
-const formCargando = ref(true)
-const FORM_URL =
-  'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAa__XpuEmNUN01QVDdVMEFTVEFSNTkwNVVNNE1MUzRBVi4u&embed=true'
+const avisoFormulario = ref(false)
+const bloqueFormulario = ref(null)
 const particulasAscendentes = [
   { id: 'molecula-a', forma: 'ramificada', x: '4%', tamano: '30px', duracion: '14s', retardo: '-2s', color: '#81c784' },
   { id: 'molecula-b', forma: 'cadena', x: '12%', tamano: '24px', duracion: '16s', retardo: '-11s', color: '#66bb6a' },
@@ -65,7 +71,32 @@ function volver() {
   router.replace({ name: auth.estaAutenticado ? 'panel' : 'login' })
 }
 
+/** El aviso de obligatoriedad se oculta solo cuando ya no aplica. */
+const mostrarAvisoFormulario = computed(
+  () =>
+    avisoFormulario.value &&
+    !estadoSeguimiento.formularioCompletado &&
+    !estadoSeguimiento.bloqueado,
+)
+
+/** Lleva el foco visual al formulario obligatorio de contacto. */
+function irAlFormulario() {
+  bloqueFormulario.value?.scrollIntoView?.({
+    behavior: 'smooth',
+    block: 'start',
+  })
+}
+
 async function buscar() {
+  // Formulario OBLIGATORIO: sin completarlo (o con el candado activo tras
+  // ver una muestra en proceso) no se ejecuta la consulta.
+  if (!puedeConsultar.value) {
+    if (estadoSeguimiento.bloqueado) return // la tarjeta con candado explica el motivo.
+    avisoFormulario.value = true
+    irAlFormulario()
+    return
+  }
+
   if (!/^\d{4}-\d{4}$/.test(codigoNormalizado.value)) {
     error.value = 'Escribe el código con el formato 0042-2026.'
     errorFormato.value = true
@@ -83,6 +114,8 @@ async function buscar() {
 
   try {
     muestra.value = await obtenerMuestraPublica(codigoNormalizado.value)
+    // 1ª vez a mitad de procedimiento -> la opción de consulta se bloquea.
+    if (muestra.value) registrarVistaEnProceso(muestra.value.status)
   } catch (causa) {
     muestra.value = null
     error.value = causa.mensaje
@@ -199,7 +232,21 @@ onBeforeUnmount(() => {
           </h1>
           <p class="muted" data-entrada>Escribe el código que recibiste al entregar tu muestra.</p>
 
+          <!-- Requisito visible ANTES de intentar consultar. -->
+          <p
+            v-if="!estadoSeguimiento.formularioCompletado && !estadoSeguimiento.bloqueado"
+            class="consulta-hero__requisito text-caption"
+            data-entrada
+          >
+            <q-icon name="lock" size="14px" color="warning" />
+            Para consultar es obligatorio haber completado el formulario de contacto.
+          </p>
+
+          <!-- Requisito visible ANTES de intentar consultar: el bloque de
+               consulta se reemplaza por la tarjeta con candado mientras
+               esté bloqueado tras ver una muestra en proceso. -->
           <form
+            v-if="!estadoSeguimiento.bloqueado"
             class="consulta-hero__form q-mt-md"
             data-entrada
             @submit.prevent="buscar"
@@ -225,38 +272,55 @@ onBeforeUnmount(() => {
               label="Consultar"
             />
           </form>
+
+          <div v-else class="q-card tarjeta panel consulta-hero__bloqueo" data-entrada>
+            <q-icon name="lock" size="34px" color="warning" />
+            <div class="text-h6 q-mt-sm">Seguimiento no disponible</div>
+            <p class="muted q-mb-md">
+              La opción de seguimiento se habilita al completar el formulario
+              de contacto (obligatorio).
+            </p>
+            <q-btn
+              unelevated
+              class="btn-primary"
+              icon="arrow_downward"
+              label="Ir al formulario"
+              @click="irAlFormulario"
+            />
+          </div>
+
+          <!-- Aviso de obligatoriedad al intentar consultar sin formulario. -->
+          <q-banner
+            v-if="mostrarAvisoFormulario"
+            class="status-warning consulta-hero__aviso"
+            rounded
+            role="alert"
+          >
+            <template #avatar><q-icon name="lock" /></template>
+            <div>
+              El formulario de contacto es obligatorio para consultar el
+              seguimiento. Complétalo para continuar.
+            </div>
+            <q-btn
+              dense
+              flat
+              color="primary"
+              icon="arrow_downward"
+              label="Ir al formulario"
+              class="q-mt-xs"
+              @click="irAlFormulario"
+            />
+          </q-banner>
         </div>
 
         <ConsultaHero :activo="cargando" class="consulta-hero__arte" />
       </section>
 
-      <!-- Formulario de contacto embebido: se rellena aquí mismo al entrar a consulta -->
-      <section class="formulario-embebido q-mb-xl">
-        <div class="text-subtitle1 text-weight-medium q-mb-xs">
-          <q-icon name="description" color="primary" class="q-mr-xs" />
-          Formulario de contacto LABFICAT
-        </div>
-        <p class="muted q-mb-sm">
-          Canal de comunicación directa con el laboratorio: envía solicitudes
-          generales, novedades, sugerencias o solicita la creación de tu cuenta
-          de usuario. Los reciben los administradores y personal encargado,
-          quienes darán seguimiento a tu solicitud.
-        </p>
-        <div class="formulario-embebido__marco">
-          <iframe
-            :src="FORM_URL"
-            title="Formulario de contacto LABFICAT"
-            allow="clipboard-write"
-            allowfullscreen
-            style="display: block; width: 100%; height: 78vh; min-height: 640px; border: 0; background: #fff"
-            @load="formCargando = false"
-          />
-          <q-inner-loading :showing="formCargando" color="primary">
-            <q-spinner-dots size="40px" />
-            <div class="text-caption q-mt-sm">Cargando formulario…</div>
-          </q-inner-loading>
-        </div>
-      </section>
+      <!-- Formulario OBLIGATORIO de contacto/ingreso: se guarda en el
+           laboratorio y se reenvía al formulario oficial de Microsoft Forms -->
+      <div ref="bloqueFormulario" class="q-mb-xl">
+        <FormularioContacto />
+      </div>
 
       <div v-if="cargando" class="q-card tarjeta panel carga-muestra" aria-live="polite">
         <q-spinner-dots color="primary" size="34px" />
@@ -571,20 +635,31 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
 }
 
+.consulta-hero__requisito {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 0;
+}
+
+.consulta-hero__bloqueo {
+  max-width: 540px;
+  margin-top: 16px;
+  border-left: 4px solid #ffb300;
+}
+
+.consulta-hero__aviso {
+  max-width: 540px;
+  margin-top: 12px;
+}
+
 .consulta-hero__arte {
   width: 100%;
   max-width: 360px;
   justify-self: end;
 }
 
-// Formulario de contacto embebido (Microsoft Forms) dentro de la consulta
-.formulario-embebido__marco {
-  position: relative;
-  border: 1px solid #c8e6c9;
-  border-radius: 12px;
-  overflow: hidden;
-  background: linear-gradient(135deg, #f2f9f2 0%, #e8f5e9 100%);
-}
+// Formulario de contacto (componente FormularioContacto.vue) dentro de la consulta
 
 .carga-muestra {
   display: flex;

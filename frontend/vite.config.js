@@ -38,4 +38,10 @@ export default defineConfig({
       sass: { loadPaths: [raizProyecto] },
     },
   },
+  test: {
+    // Vitest: tests unitarios de componentes Vue en jsdom.
+    environment: 'jsdom',
+    include: ['tests/**/*.spec.js'],
+    setupFiles: ['tests/setup.js'],
+  },
 })

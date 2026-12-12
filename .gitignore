@@ -36,3 +36,10 @@ Thumbs.db
 *.bson
 *.json.gz
 respaldos/
+
+# ---- Artefactos de depuración (capturas / volcados DOM) ----
+backend/logs/
+backend/scripts/dom-forms/*.png
+backend/scripts/dom-forms/*.html
+backend/scripts/formulario-microsoft.png
+paquetes-faltantes.json

@@ -1,0 +1,225 @@
+[
+  {
+    "pagina": 1,
+    "preguntas": [
+      {
+        "id": "rdf94986be0c5427e9d8de4625d22f3eb",
+        "titulo": "Configuración Inicial y Privacidad\nEl Laboratorio de Caracterización Fisicoquímica de Alimentos (LABFICAT) del Centro Agroturístico de San Gil, cuenta con un sistema de gestión de calidad bajo la norm"
+      },
+      {
+        "id": "r7cd0df6b01d24852a9a9cbdf1403c1d8",
+        "titulo": "1.\n¿Autoriza el tratamiento de sus datos personales y acepta las políticas de privacidad del SENA?"
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Siguiente"
+    ],
+    "errores": []
+  },
+  {
+    "pagina": 2,
+    "preguntas": [
+      {
+        "id": "r7f3a933796194a4ca0da1cdd83c1294e",
+        "titulo": "Datos del Cliente\nPor favor, ingrese sus datos de contacto de manera clara. Esta información es necesaria para registrar su solicitud, generar la cotización y comunicarnos con usted. Recuerde que el l"
+      },
+      {
+        "id": "r08b0b2605b894b7d9eb848783de5a457",
+        "titulo": "2.\nNombre Completo"
+      },
+      {
+        "id": "rc6eff897b303465a8b41944af0b57c5c",
+        "titulo": "3.\nNúmero de Identificación (Cédula/NIT)"
+      },
+      {
+        "id": "r0be3be81f9dc45aaaa4a8950234ca792",
+        "titulo": "4.\nTeléfono de Contacto"
+      },
+      {
+        "id": "r4891baaaac3747bca952176cbf885ba2",
+        "titulo": "5.\nCorreo Electrónico"
+      },
+      {
+        "id": "r5654d3a99cec4ae2b509c16d3bf7384f",
+        "titulo": "6.\nClasificación/Tipología"
+      },
+      {
+        "id": "r72bf216b9a294b94bf7c34945154fc9f",
+        "titulo": "7.\nDepartamento"
+      },
+      {
+        "id": "re4e25f9bfcba4c099608cda903a263e9",
+        "titulo": "8.\nCiudad o municipio"
+      },
+      {
+        "id": "r2466de0358024cae865a10af7c5b3b3c",
+        "titulo": "9.\nDirección"
+      },
+      {
+        "id": "rb89b326b4d3b4d9b9c5568e25513ece0",
+        "titulo": "10.\n¿Cómo prefiere ser contactado para el envío del cupón de pago?"
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Atrás",
+      "Siguiente"
+    ],
+    "errores": []
+  },
+  {
+    "pagina": 3,
+    "preguntas": [
+      {
+        "id": "r1c1cc10fad6a4a579943a574925e26ad",
+        "titulo": "Tipo de trámite\nSeleccione la gestión que desea realizar. Según su elección, el formulario le pedirá únicamente la información necesaria."
+      },
+      {
+        "id": "r3dba474eedfa4ce0a770b8d9dd4ffa94",
+        "titulo": "11.\nTipo de trámite"
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Atrás",
+      "Siguiente"
+    ],
+    "errores": []
+  },
+  {
+    "pagina": 4,
+    "preguntas": [
+      {
+        "id": "r74aac4b553074c11b09b082c7e436d90",
+        "titulo": "Datos de la muestra\nTenga a la mano su cotización: los ensayos que indique deben coincidir con los de la oferta aceptada, y su número (ej. 0041-2026V1) permite al laboratorio vincular la muestra con e"
+      },
+      {
+        "id": "r081ea914420e430cb62e1c6e6ece7be3",
+        "titulo": "12.\nDescripción de la muestra: tipo y matriz (Ej: \"Agua tratada\", \"Queso fresco\", \"Jugo de caja\")."
+      },
+      {
+        "id": "r1e51d0c3b39f435eb937421da2eac4a5",
+        "titulo": "13.\nCantidad de muestras"
+      },
+      {
+        "id": "r40ff6f1391ac4957985eb4f414eb7003",
+        "titulo": "14.\n¿Qué ensayos o parámetros desea analizar? (Ej: humedad, pH, proteína, grasas)"
+      },
+      {
+        "id": "r581db100fa504aa5b8f74daa28e8e21c",
+        "titulo": "15.\nFecha estimada de toma de la muestra."
+      },
+      {
+        "id": "rd8e4c75737cc4e17af2b57022e15ea8c",
+        "titulo": "16.\nObservaciones adicionales sobre la muestra (Condiciones de transporte, temperatura, etc.)."
+      },
+      {
+        "id": "r7245a2368a654eae957d94d7c3fc718e",
+        "titulo": "17.\nNúmero de cotización"
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Atrás",
+      "Siguiente"
+    ],
+    "errores": []
+  },
+  {
+    "pagina": 5,
+    "preguntas": [
+      {
+        "id": "rf42fa18c1f0e4d23ab1d382840879fde",
+        "titulo": "Gestión de Pago y Cupón\nPara procesar su solicitud, es necesario contar con el pago correspondiente. Si ya realizó el pago, por favor indíquelo para que podamos verificar su transacción. Si necesita g"
+      },
+      {
+        "id": "r0028bd734a094be9946827e5df30e4bb",
+        "titulo": "18.\nEstado del pago"
+      },
+      {
+        "id": "r3012c08eb010499b8e3daad91d9bac04",
+        "titulo": "19.\nSi el cupón falló, indique el número de documento o referencia para que el laboratorio lo regenere manualmente."
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Atrás",
+      "Siguiente"
+    ],
+    "errores": []
+  },
+  {
+    "pagina": 6,
+    "preguntas": [
+      {
+        "id": "rd9e7c153c62547ffb7b671fa74cc875b",
+        "titulo": "Reclamo o PQRS\nCuéntenos qué sucedió con el mayor detalle posible. Si su reclamo se relaciona con una muestra o cotización, indique su código (ej. 0015-2026 o 0041-2026V1) para que el laboratorio pued"
+      },
+      {
+        "id": "r61f481fdada1431baf2c5df0881665dc",
+        "titulo": "20.\nDescriba su reclamo, petición o queja."
+      },
+      {
+        "id": "r33d0bef1b6974f3296854697bf813cd5",
+        "titulo": "21.\nCódigo de muestra o número de cotización relacionado (si aplica)"
+      },
+      {
+        "id": "r31753edd20ce4db1b3a52e9e6f3c28a5",
+        "titulo": "22.\n¿Cómo prefiere que le respondamos?"
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Atrás",
+      "Siguiente"
+    ],
+    "errores": []
+  },
+  {
+    "pagina": 7,
+    "preguntas": [
+      {
+        "id": "re767438cf5764faebd39791896cec825",
+        "titulo": "Formulario de Satisfacción\nSu opinión es fundamental para nosotros. De acuerdo con nuestro sistema de gestión de calidad bajo la norma NTC ISO/IEC 17025:2017, le solicitamos amablemente calificar la a"
+      },
+      {
+        "id": "r975700767eef455890a10d7325882362",
+        "titulo": "23.\n¿Cómo califica la atención recibida por el laboratorio?"
+      },
+      {
+        "id": "r9bc165c51d6b44fdb6b28fe7d5669cb5",
+        "titulo": "24.\n¿La entrega de resultados fue oportuna?"
+      },
+      {
+        "id": "re035408b7cd24e948951d2c3a01f671e",
+        "titulo": "25.\n¿Cómo conoció el laboratorio?"
+      },
+      {
+        "id": "r385596ab17b74965a1eb8a7f0580630e",
+        "titulo": "26.\nSugerencias o comentarios para mejorar el servicio"
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Atrás",
+      "Siguiente"
+    ],
+    "errores": []
+  },
+  {
+    "pagina": 8,
+    "preguntas": [
+      {
+        "id": "rede9b9b1d4be4eb2972b75952d172b7d",
+        "titulo": "¡Casi listo!\nPor favor, verifique que todos los datos ingresados sean correctos. Para que el laboratorio reciba su solicitud y podamos contactarlo, haga clic en el botón 'Enviar' que aparece a continu"
+      }
+    ],
+    "botones": [
+      "Menú formulario",
+      "Atrás",
+      "Enviar"
+    ],
+    "errores": []
+  }
+]

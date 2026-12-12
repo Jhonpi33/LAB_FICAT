@@ -1,6 +1,6 @@
 import express from 'express';
 import * as controller from '../controllers/publico.controller.js';
-import { codigoRule, respuestaRules, encuestaRules } from '../validators/publico.validators.js';
+import { codigoRule, respuestaRules, encuestaRules, seguimientoRules, idFormularioRule } from '../validators/publico.validators.js';
 import validar from '../middlewares/validar.js';
 import { descargarInforme } from '../services/publico.service.js';
 
@@ -19,5 +19,7 @@ router.get('/muestras/:codigo/informe', codigoRule, validar, async (req, res, ne
 });
 router.post('/incidencias/:id/respuesta', respuestaRules, validar, controller.responderIncidencia);
 router.post('/encuestas', encuestaRules, validar, controller.registrarEncuesta);
+router.post('/seguimiento', seguimientoRules, validar, controller.registrarFormularioSeguimiento);
+router.get('/seguimiento/:id/estado', idFormularioRule, validar, controller.obtenerEstadoEnvio);
 
 export default router;

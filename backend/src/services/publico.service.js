@@ -6,6 +6,8 @@ import Incidencia from '../models/Incidencia.js';
 import Encuesta from '../models/Encuesta.js';
 import Informe from '../models/Informe.js';
 import Factura from '../models/Factura.js';
+import FormularioSeguimiento from '../models/FormularioSeguimiento.js';
+import { enviarFormularioMicrosoft } from '../services/microsoftForms.service.js';
 import { httpError } from '../utils/responses.js';
 
 const ETIQUETA_ESTADO = {
@@ -151,4 +153,73 @@ async function registrarEncuesta({ codigo, calificacion, comentario }) {
   return { ok: true };
 }
 
-export { consultarMuestra, responderIncidencia, registrarEncuesta, descargarInforme };
+/**
+ * Formulario OBLIGATORIO de la sección de seguimiento.
+ * 1. Guarda la información en MongoDB (queda siempre registrada) y responde
+ *    INMEDIATAMENTE con estado 'pendiente' (el envío a Microsoft Forms tarda
+ *    ~30-60 s y no debe bloquear la petición ni el timeout del frontend).
+ * 2. Dispara el reenvío al formulario oficial en segundo plano con Playwright,
+ *    emitiendo el progreso por socket (callback `emitir`) y actualizando el
+ *    registro al terminar. Si falla, el registro no se pierde: queda
+ *    estado_envio='fallido' con el error.
+ *
+ * @param {object} datos - 26 campos del formulario.
+ * @param {(tipo: 'progreso'|'resultado', payload: object) => void} [emitir]
+ *   - notifica avance ('progreso') y desenlace ('resultado') por socket.
+ */
+async function registrarFormularioSeguimiento(datos, emitir = () => {}) {
+  const registro = await FormularioSeguimiento.create(datos);
+
+  // Fire-and-forget: la respuesta ya salió; el resultado llegará por socket
+  // (o consultando GET /publico/seguimiento/:id/estado como respaldo).
+  void enviarYActualizar(registro, datos, emitir);
+
+  return {
+    id: registro._id,
+    envio: 'pendiente',
+    fecha_creacion: registro.fecha_creacion
+  };
+}
+
+/** Ejecuta Playwright, persiste el desenlace y notifica por socket. */
+async function enviarYActualizar(registro, datos, emitir) {
+  try {
+    await enviarFormularioMicrosoft(datos, (evento) => emitir('progreso', evento));
+    registro.estado_envio = 'enviado';
+    registro.fecha_envio = new Date();
+    registro.error_envio = null;
+  } catch (error) {
+    registro.estado_envio = 'fallido';
+    registro.error_envio = String(error.message || error).slice(0, 500);
+  }
+
+  try {
+    await registro.save();
+  } catch (error) {
+    console.error('[publico] No se pudo persistir el estado del envío:', error.message);
+  }
+
+  emitir('resultado', {
+    id: registro._id,
+    envio: registro.estado_envio,
+    fecha_envio: registro.fecha_envio,
+    ...(registro.estado_envio === 'fallido' ? { error_envio: registro.error_envio } : {})
+  });
+}
+
+/** Estado del reenvío (respaldo si el socket no está disponible). */
+async function obtenerEstadoEnvio(id) {
+  const registro = await FormularioSeguimiento.findById(id)
+    .select('estado_envio error_envio fecha_envio fecha_creacion');
+
+  if (!registro) throw httpError(404, 'Formulario no encontrado');
+
+  return {
+    id: registro._id,
+    envio: registro.estado_envio,
+    fecha_envio: registro.fecha_envio,
+    ...(registro.estado_envio === 'fallido' ? { error_envio: registro.error_envio } : {})
+  };
+}
+
+export { consultarMuestra, responderIncidencia, registrarEncuesta, registrarFormularioSeguimiento, descargarInforme, obtenerEstadoEnvio };
