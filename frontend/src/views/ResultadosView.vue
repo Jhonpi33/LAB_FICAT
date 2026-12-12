@@ -57,7 +57,7 @@ const etapaSiguiente = computed(() => {
 })
 const hayEtapaSiguiente = computed(() => Boolean(etapaSiguiente.value))
 const puedeAvanzar = computed(() => etapaSiguiente.value !== 'resultados_validados'
-  || (!cargandoAnalisis.value && analisis.value.length > 0 && analisis.value.every(item => item.estado === 'validado')))
+  || (!cargandoAnalisis.value && analisis.value.length > 0 && analisis.value.filter(item => !item.historico).every(item => item.estado === 'validado')))
 
 const cargar = async () => {
   cargando.value = true
@@ -152,8 +152,7 @@ const abrirDevolver = (item) => {
 
 const confirmarDevolver = async () => {
   if (!motivo.value.trim()) return
-  await enviarEstado(analisisParaDevolver.value, { estado: 'en_curso', motivo: motivo.value.trim() })
-  dialogoDevolver.value = false
+  if (await enviarEstado(analisisParaDevolver.value, { estado: 'en_curso', motivo: motivo.value.trim() })) dialogoDevolver.value = false
 }
 
 const enviarEstado = async (item, body) => {
@@ -161,8 +160,10 @@ const enviarEstado = async (item, body) => {
     const respuesta = await patch(`/analisis/${item._id}/estado`, body)
     notificarOk(respuesta.mensaje)
     await cargarAnalisis()
+    return true
   } catch (e) {
     notificarError(e)
+    return false
   }
 }
 
@@ -295,15 +296,16 @@ const avanzarEtapa = async () => {
                         />
                       </div>
                       <div class="text-caption texto-suave">
-                        Ejecución #{{ item.numero_ejecucion }} · {{ item.parametro_id?.unidad || 'sin unidad' }}
+                        Ejecución #{{ item.numero_ejecucion }} <strong v-if="item.historico">· Histórica</strong> · {{ item.parametro_id?.unidad || 'sin unidad' }}
                         <template v-if="item.resultado"> · <span class="mono">{{ item.resultado }}<template v-if="item.valor !== null && item.valor !== undefined"> ({{ item.valor }})</template></span></template>
                       </div>
+                      <div v-if="item.motivo_repeticion" class="text-caption texto-suave">Motivo de repetición: {{ item.motivo_repeticion }}</div>
                       <div v-if="item.realizado_por || item.validado_por" class="text-caption texto-suave">
                         Realizado por {{ item.realizado_por }}<template v-if="item.validado_por"> · Validado por {{ item.validado_por }}</template>
                       </div>
                     </q-item-section>
 
-                    <q-item-section v-if="auth.puedeEditar" side>
+                    <q-item-section v-if="auth.puedeEditar && !item.historico && muestraSeleccionada.estado === 'en_analisis'" side>
                       <template v-if="item.estado === 'en_curso'">
                         <AccionesRegistro compacto :principal="{ id: 'resultado', icono: 'edit_note', label: 'Registrar resultado' }" @accion="abrirResultado(item)" />
                       </template>

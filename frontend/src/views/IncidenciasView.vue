@@ -13,6 +13,7 @@ import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
 import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
+import api from '@/plugins/axios'
 import { get, post, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
 import { useNotificar } from '@/composables/useNotificar'
@@ -131,6 +132,11 @@ const cambiando = ref(false)
 const incidenciaParaEstado = ref(null)
 const estadoNuevo = ref('abierta')
 const motivo = ref('')
+const estadosDisponibles = computed(() => {
+  const actual=incidenciaParaEstado.value?.estado
+  const cambios={abierta:['en_revision','esperando_cliente','cerrada'],en_revision:['esperando_cliente','aprobada','cerrada'],esperando_cliente:['en_revision','cerrada'],aprobada:['cerrada'],cerrada:[]}
+  return ESTADOS.filter(e=>e.value===actual || cambios[actual]?.includes(e.value))
+})
 
 const abrirCambioEstado = (incidencia) => {
   incidenciaParaEstado.value = incidencia
@@ -154,6 +160,13 @@ const guardarEstado = async () => {
   } finally {
     cambiando.value = false
   }
+}
+
+async function descargarAdjunto(respuesta,archivo) {
+  try {
+    const {data}=await api.get(`/incidencias/${incidenciaParaRespuestas.value._id}/respuestas/${respuesta._id}/adjuntos/${archivo._id}`,{responseType:'blob'})
+    const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=archivo.nombre;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+  } catch(e){notificarError(e)}
 }
 
 // --- Ver respuestas ----------------------------------------------------------
@@ -322,7 +335,7 @@ const abrirRespuestas = (incidencia) => {
         </q-card-section>
 
         <q-card-section class="q-gutter-md">
-          <q-select v-model="estadoNuevo" outlined dense :options="ESTADOS" emit-value map-options label="Estado *" />
+          <q-select v-model="estadoNuevo" outlined dense :options="estadosDisponibles" emit-value map-options label="Estado *" />
           <q-input
             v-if="estadoNuevo === 'cerrada'"
             v-model="motivo"
@@ -359,6 +372,7 @@ const abrirRespuestas = (incidencia) => {
               <q-item-section>
                 <div class="text-weight-bold style-text">{{ resp.tipo_usuario === 'cliente' ? 'Cliente' : 'Personal' }}</div>
                 <div>{{ resp.mensaje }}</div>
+                <q-btn v-for="archivo in resp.adjuntos || []" :key="archivo._id" flat no-caps color="primary" icon="attach_file" :label="archivo.nombre" @click="descargarAdjunto(resp,archivo)" />
                 <div class="text-caption texto-suave">{{ formatDateTime(resp.fecha) }}</div>
               </q-item-section>
             </q-item>

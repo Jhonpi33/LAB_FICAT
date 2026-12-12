@@ -1,3 +1,4 @@
+import { servirAdjunto } from '../services/adjuntos-incidencia.service.js';
 import express from 'express';
 import * as controller from '../controllers/publico.controller.js';
 import { codigoRule, respuestaRules, encuestaRules } from '../validators/publico.validators.js';
@@ -17,6 +18,7 @@ router.get('/muestras/:codigo/informe', codigoRule, validar, async (req, res, ne
     next(error);
   }
 });
+router.get('/incidencias/:id/respuestas/:respuestaId/adjuntos/:adjuntoId', servirAdjunto(true));
 router.post('/incidencias/:id/respuesta', respuestaRules, validar, controller.responderIncidencia);
 router.post('/encuestas', encuestaRules, validar, controller.registrarEncuesta);
 

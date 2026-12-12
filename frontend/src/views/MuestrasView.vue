@@ -5,6 +5,7 @@ const vistaRegistros = useVistaRegistros('muestras', 'tarjetas')
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
 import FormatosMuestra from '@/components/FormatosMuestra.vue'
+import InventarioMuestraDialog from '@/components/InventarioMuestraDialog.vue'
 import AccionesRegistro from '@/components/AccionesRegistro.vue'
 import RecepcionDialog from '@/components/RecepcionDialog.vue'
 /**
@@ -30,6 +31,7 @@ const router = useRouter()
 const general = useGeneralStore()
 const { notificarOk, notificarError, notificarInfo } = useNotificar()
 const { confirmar } = useConfirmar()
+const inventarioDialog = ref(null)
 const recepcionAbierta = ref(false)
 const muestraParaFirma = ref(null)
 const enviandoConfirmacion = ref(null)
@@ -267,7 +269,7 @@ const avanzarEtapa = async (muestra) => {
   }
 }
 function opcionesMuestra(muestra) {
-  const opciones = []
+  const opciones = [{ id:'inventario', icono:'inventory_2', label:'Rótulo, ubicación y conservación' }]
   if (!auth.puedeEditar) return opciones
   if (muestra.estado_recepcion === 'pendiente') {
     opciones.push({ id: 'aceptar', icono: 'check_circle', label: 'Aceptar recepción' })
@@ -288,6 +290,7 @@ function accionPrincipalMuestra(muestra) {
     label: muestra.estado_recepcion === 'pendiente' ? 'Recepción y firma' : 'Ver recepción' }
 }
 function ejecutarAccionMuestra(muestra, accion) {
+  if (accion === 'inventario') inventarioDialog.value?.abrir(muestra._id)
   if (accion === 'formato') abrirFormato(muestra)
   if (accion === 'confirmacion') reintentarConfirmacion(muestra)
   if (accion === 'aceptar') aceptar(muestra)
@@ -381,6 +384,7 @@ function ejecutarAccionMuestra(muestra, accion) {
     <RecepcionDialog v-model="recepcionAbierta" :muestra="muestraParaFirma" />
 
     <!-- Formulario de registro de muestra -->
+    <InventarioMuestraDialog ref="inventarioDialog" @guardado="cargar" />
     <q-dialog v-model="dialogo" persistent @show="formularioRef?.resetValidation()">
       <q-card class="dialog-card" style="width: 680px">
         <q-card-section class="bg-primary text-white row items-center no-wrap q-px-lg q-py-md">

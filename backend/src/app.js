@@ -34,6 +34,7 @@ app.use(cors({ origin: originsPermitidos, credentials: true }));
 app.use('/api/firmas', express.json({ limit: '1500kb' }));
 app.use('/api/ofertas', express.json({ limit: '1500kb' }));
 app.use('/api/formatos/oferta', express.json({ limit: '3mb' }));
+app.use('/api/publico/incidencias', express.json({ limit: '3mb' }));
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {

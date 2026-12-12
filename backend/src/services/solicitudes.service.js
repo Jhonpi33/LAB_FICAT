@@ -78,6 +78,8 @@ async function editar(id, data) {
   const solicitud = await Solicitud.findOne({ _id: id, eliminado: false });
   if (!solicitud) throw httpError(404, 'Solicitud no encontrada');
 
+  if (solicitud.estado !== 'pendiente' || await Cotizacion.exists({solicitud_id:id,eliminado:false}))
+    throw httpError(409,'La solicitud ya tiene una propuesta. Sus datos comerciales se conservan con el documento emitido.');
   solicitud.descripcion = data.descripcion;
   if (data.prioridad) solicitud.prioridad = data.prioridad;
   solicitud.atencion_inmediata = Boolean(data.atencion_inmediata);
@@ -101,6 +103,8 @@ async function cambiarEstado(id, estado) {
     throw httpError(409, 'El pago se confirma desde el módulo de Pagos.');
   if (await Cotizacion.exists({ solicitud_id: id, eliminado: false }))
     throw httpError(409, 'Actualiza el estado desde la cotización vinculada.');
+  if (estado !== 'rechazada' || solicitud.estado !== 'pendiente')
+    throw httpError(409,'Cotiza y firma la oferta para aceptar la solicitud. Los estados se actualizan desde su proceso.');
   solicitud.estado = estado;
   await solicitud.save();
   return conCliente(solicitud);

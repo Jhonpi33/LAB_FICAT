@@ -13,6 +13,7 @@ import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
 import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
+import api from '@/plugins/axios'
 import { get, post, patch } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
 import { useNotificar } from '@/composables/useNotificar'
@@ -20,6 +21,9 @@ import { useConfirmar } from '@/composables/useConfirmar'
 import { formatDate, formatDateTime } from '@/utils/formatDate'
 import { seleccionRequerida, requerido } from '@/utils/reglas'
 
+async function descargarDocumento(factura) {
+  try{const {data}=await api.get(`/facturas/${factura._id}/pdf`,{responseType:'blob'});const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=factura.numero+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){notificarError(e)}
+}
 const general = useGeneralStore()
 const { notificarOk, notificarError } = useNotificar()
 const { confirmar } = useConfirmar()
@@ -184,6 +188,7 @@ const abrirHistorial = (factura) => {
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
+            <q-btn flat dense no-caps color="primary" icon="download" label="Documento PDF" @click="descargarDocumento(celda.row)" />
             <AccionesRegistro compacto :principal="{ id: 'historial', icono: 'history', label: 'Ver historial' }"
               :opciones="auth.esAdmin && celda.row.estado === 'generada' ? [{ id: 'estado', icono: 'arrow_forward', label: 'Cambiar estado' }] : []"
               @accion="$event === 'historial' ? abrirHistorial(celda.row) : abrirCambioEstado(celda.row)" />
@@ -199,7 +204,7 @@ const abrirHistorial = (factura) => {
           <q-icon name="receipt" size="28px" class="q-mr-md" />
           <div>
             <div class="dialog-title">Generar factura</div>
-            <div class="text-caption text-green-2">Se emite contra Factus en modo sandbox</div>
+            <div class="text-caption text-green-2">Documento académico simulado, sin envío a DIAN</div>
           </div>
           <q-space />
           <q-btn v-close-popup flat round dense icon="close" color="white" />

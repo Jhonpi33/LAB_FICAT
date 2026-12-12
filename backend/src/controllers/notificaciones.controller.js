@@ -22,7 +22,7 @@ async function crearManual(req, res, next) {
 async function cambiarEstado(req, res, next) {
   try {
     const datos = await service.cambiarEstado(req.params.id, req.body, req.usuario);
-    return ok(res, datos, 'Estado actualizado correctamente');
+    return ok(res, datos, 'El proveedor aceptó el envío del correo');
   } catch (err) {
     next(err);
   }
@@ -31,7 +31,7 @@ async function cambiarEstado(req, res, next) {
 async function reenviar(req, res, next) {
   try {
     const datos = await service.reenviar(req.params.id);
-    return ok(res, datos, 'Notificación reencolada para reenvío');
+    return ok(res, datos, 'El proveedor aceptó el reenvío del correo');
   } catch (err) {
     next(err);
   }

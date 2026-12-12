@@ -22,10 +22,26 @@ const datos = { clientes:Array.from({length:12},(_,i)=>({...cliente,_id:'cliente
   notificaciones:[{_id:'notif-demo',cliente_id:cliente,muestra_id:muestra,tipo:'cambio_etapa',asunto:'Muestra en análisis',mensaje:'Se inició el análisis de la muestra de alimento.',correo_destino:'prueba@example.invalid',estado:'pendiente',intentos:0,fecha_programada:'2026-12-09T14:00:00Z'}],
   analisis:[{_id:'analisis-demo',parametro_id:parametro,numero_ejecucion:1,estado:'completado',resultado:'Proteína total',valor:12.5}]
 }
-api.defaults.adapter = async config => ({ status:200,statusText:'OK',headers:{},config,data:{ok:true,datos:datos[config.url.split('/')[1].split('?')[0]] || []} })
+const historialInventario = []
+api.defaults.adapter = async config => {
+  let respuesta = datos[config.url.split('/')[1].split('?')[0]] || []
+  if (config.url.endsWith('/inventario')) respuesta = {muestra,historial:historialInventario,aviso:null}
+  if (config.url.startsWith('/publico/muestras/')) respuesta = {code:'0001-2026',food:'Alimento de prueba',status:'Resultados validados',publicEvents:[],incidentes:[],informeDisponible:true,informeDescargable:false}
+  if (config.url.endsWith('/ubicacion')) {
+    const entrada = JSON.parse(config.data)
+    muestra.ubicacion=entrada.ubicacion; muestra.ubicacion_clasificacion=entrada.clasificacion
+    historialInventario.push({_id:String(historialInventario.length),tipo_evento:'ubicacion',descripcion:'Ubicación: '+entrada.ubicacion,fecha:new Date().toISOString()})
+    respuesta=muestra
+  }
+  return {status:200,statusText:'OK',headers:{},config,data:{ok:true,datos:respuesta,mensaje:'Guardado en datos ficticios'}}
+}
 const nombres = ['Clientes','Solicitudes','Muestras','Parametros','Cotizaciones','Pagos','Resultados','Incidencias','Informes','Facturas','Disposiciones','Usuarios','Notificaciones']
 const vistas = import.meta.glob('../../src/views/*View.vue')
-const router = createRouter({history:createWebHashHistory(),routes:[{path:'/',redirect:'/clientes'},...nombres.map(n=>({path:'/'+n.toLowerCase(),name:n.toLowerCase(),component:vistas[`../../src/views/${n}View.vue`]}))]})
+const router = createRouter({history:createWebHashHistory(),routes:[{path:'/',redirect:'/clientes'},
+  {path:'/seguimiento/:codigo',name:'seguimiento-codigo',component:vistas['../../src/views/SeguimientoView.vue']},
+  {path:'/seguimiento',name:'seguimiento',component:vistas['../../src/views/SeguimientoView.vue']},
+  {path:'/encuesta/:codigo',name:'encuesta',component:vistas['../../src/views/EncuestaView.vue']},
+  ...nombres.map(n=>({path:'/'+n.toLowerCase(),name:n.toLowerCase(),component:vistas[`../../src/views/${n}View.vue`]}))]})
 const app = createApp({render:()=>h(QLayout,()=>[h('nav',{style:'padding:12px;display:flex;gap:12px;flex-wrap:wrap'},nombres.map(n=>h('a',{href:'#/'+n.toLowerCase()},n))),h(QPageContainer,()=>h(RouterView))])})
 app.use(createPinia())
 useAuthStore().guardarSesion({token:'prueba-aislada',usuario:{id:'vistas-demo',nombre:'Prueba',rol:new URLSearchParams(location.search).get('lectura') ? 'encargado':'admin',permiso_editar:false}})

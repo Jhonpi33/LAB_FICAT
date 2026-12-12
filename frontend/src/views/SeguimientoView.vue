@@ -16,6 +16,7 @@ import { useAsistenteStore } from '@/store/Asistente'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { obtenerMuestraPublica, responderIncidencia } from '@/services/seguimiento'
 import { useAuthStore } from '@/store/Auth'
+import api from '@/plugins/axios'
 import { formatDate } from '@/utils/formatDate'
 
 const route = useRoute()
@@ -30,6 +31,10 @@ const error = ref('')
 const errorFormato = ref(false)
 const cargando = ref(false)
 const respuesta = ref('')
+const archivosRespuesta = ref([])
+const enviandoRespuesta = ref(false)
+const descargandoInforme = ref(false)
+const codigoPrivado = computed(()=>/^[a-f0-9]{32}$/i.test(codigoNormalizado.value))
 const enviado = ref(false)
 const formCargando = ref(true)
 const FORM_URL =
@@ -55,7 +60,7 @@ const indiceEtapa = computed(() => {
   const idx = etapas.findIndex((e) => e.toLowerCase() === muestra.value?.status.toLowerCase())
   return idx >= 0 ? idx : 2
 })
-const incidenciaAbierta = computed(() => muestra.value?.incidentes?.find((i) => i.status === 'Abierta'))
+const incidenciaAbierta = computed(() => muestra.value?.incidentes?.find((i) => i.requiereRespuesta))
 
 watch([muestra, incidenciaAbierta, error, enviado], () => {
   asistente.contexto = {
@@ -78,11 +83,23 @@ function volver() {
   router.replace({ name: auth.estaAutenticado ? 'panel' : 'login' })
 }
 
+// Baja suave hasta el resultado de la consulta (o hasta el aviso de error).
+async function enfocarResultado(nodo) {
+  await nextTick()
+  const elemento = nodo?.value
+  if (!elemento) return
+  elemento.scrollIntoView({
+    behavior: prefiereMenosMovimiento() ? 'auto' : 'smooth',
+    block: 'start',
+  })
+}
+
 async function buscar() {
-  if (!/^\d{4}-\d{4}$/.test(codigoNormalizado.value)) {
-    error.value = 'Escribe el código con el formato 0042-2026.'
+  if (!/^(?:\d{4}-\d{4}|[a-f0-9]{32})$/i.test(codigoNormalizado.value)) {
+    error.value = 'Escribe el código de muestra (0042-2026) o abre el enlace privado recibido por correo.'
     errorFormato.value = true
     muestra.value = null
+    await enfocarResultado(formularioConsulta)
     return
   }
 
@@ -92,7 +109,6 @@ async function buscar() {
   error.value = ''
   errorFormato.value = false
   enviado.value = false
-  router.replace({ name: 'seguimiento' })
 
   try {
     muestra.value = await obtenerMuestraPublica(codigoNormalizado.value)
@@ -101,19 +117,36 @@ async function buscar() {
     error.value = causa.mensaje
   } finally {
     cargando.value = false
+    await enfocarResultado(muestra.value ? resultados : avisoError)
   }
 }
 
 async function enviarRespuesta() {
-  if (!respuesta.value.trim()) return
-
-  enviado.value = false
+  if (!respuesta.value.trim() || enviandoRespuesta.value) return
+  enviandoRespuesta.value = true; error.value = ''
   try {
-    await responderIncidencia(incidenciaAbierta.value.id, respuesta.value.trim())
-    enviado.value = true
-  } catch (causa) {
-    error.value = causa.mensaje
-  }
+    const archivos = archivosRespuesta.value || []
+    if(archivos.length > 2 || archivos.some(a=>a.size>1048576)) throw {mensaje:'Adjunta como máximo dos archivos de hasta 1 MB cada uno.'}
+    const adjuntos = await Promise.all(archivos.map(async archivo => {
+      const bytes = new Uint8Array(await archivo.arrayBuffer())
+      let binario = ''; for(let i=0;i<bytes.length;i+=8192) binario += String.fromCharCode(...bytes.subarray(i,i+8192))
+      return {nombre:archivo.name,contenido:btoa(binario)}
+    }))
+    await responderIncidencia(incidenciaAbierta.value.id, respuesta.value.trim(), codigoNormalizado.value, adjuntos)
+    enviado.value = true; archivosRespuesta.value = []
+    muestra.value = await obtenerMuestraPublica(codigoNormalizado.value)
+  } catch (causa) { error.value = causa.mensaje || 'No se pudo enviar la respuesta.' }
+  finally { enviandoRespuesta.value = false }
+}
+
+async function descargarInforme() {
+  descargandoInforme.value = true; error.value = ''
+  try {
+    const {data} = await api.get(`/publico/muestras/${encodeURIComponent(codigoNormalizado.value)}/informe`,{responseType:'blob'})
+    const url = URL.createObjectURL(data), a = document.createElement('a')
+    a.href=url; a.download='informe-labficat.pdf'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),60000)
+  } catch(causa) { error.value=causa.mensaje || 'No se pudo descargar el informe.' }
+  finally { descargandoInforme.value = false }
 }
 
 watch(
@@ -128,6 +161,8 @@ watch(
 
 const heroTexto = ref(null)
 const resultados = ref(null)
+const formularioConsulta = ref(null)
+const avisoError = ref(null)
 const animaciones = []
 
 function prefiereMenosMovimiento() {
@@ -138,7 +173,6 @@ function prefiereMenosMovimiento() {
 }
 
 onMounted(() => {
-  const recargando = window.performance.getEntriesByType('navigation')[0]?.type === 'reload'
 
   // Entrada escalonada del texto y del formulario.
   if (!prefiereMenosMovimiento() && heroTexto.value) {
@@ -157,12 +191,7 @@ onMounted(() => {
     )
   }
 
-  if (route.params.codigo && recargando) {
-    code.value = ''
-    router.replace({ name: 'seguimiento' })
-  } else if (route.params.codigo) {
-    buscar()
-  }
+  if (route.params.codigo) buscar()
 })
 
 // Entrada suave de las tarjetas cuando llega el resultado.
@@ -204,15 +233,18 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="public-container" :class="{ 'public-container--inicio': !muestra }">
-      <section class="consulta-hero q-mb-xl">
+      <section class="consulta-hero q-mb-lg">
         <div ref="heroTexto" class="consulta-hero__texto">
-          <div class="text-overline text-primary" data-entrada>Consulta sin cuenta</div>
+          <div v-if="!auth.estaAutenticado" class="text-overline text-primary" data-entrada>
+            Consulta sin cuenta
+          </div>
           <h1 class="consulta-hero__titulo q-mt-sm q-mb-sm" data-entrada>
             Sigue el estado de tu muestra
           </h1>
           <p class="muted" data-entrada>Escribe el código que recibiste al entregar tu muestra.</p>
 
           <form
+            ref="formularioConsulta"
             class="consulta-hero__form q-mt-md"
             data-entrada
             @submit.prevent="buscar"
@@ -224,7 +256,7 @@ onBeforeUnmount(() => {
               outlined
               label="Código de seguimiento"
               placeholder="0042-2026"
-              maxlength="9"
+              maxlength="32"
               input-class="mono"
               :error="errorFormato"
               :error-message="errorFormato ? error : ''"
@@ -243,34 +275,6 @@ onBeforeUnmount(() => {
         <ConsultaHero :activo="cargando" class="consulta-hero__arte" />
       </section>
 
-      <!-- Formulario de contacto embebido: se rellena aquí mismo al entrar a consulta -->
-      <section class="formulario-embebido q-mb-xl">
-        <div class="text-subtitle1 text-weight-medium q-mb-xs">
-          <q-icon name="description" color="primary" class="q-mr-xs" />
-          Formulario de contacto LABFICAT
-        </div>
-        <p class="muted q-mb-sm">
-          Canal de comunicación directa con el laboratorio: envía solicitudes
-          generales, novedades, sugerencias o solicita la creación de tu cuenta
-          de usuario. Los reciben los administradores y personal encargado,
-          quienes darán seguimiento a tu solicitud.
-        </p>
-        <div class="formulario-embebido__marco">
-          <iframe
-            :src="FORM_URL"
-            title="Formulario de contacto LABFICAT"
-            allow="clipboard-write"
-            allowfullscreen
-            style="display: block; width: 100%; height: 78vh; min-height: 640px; border: 0; background: #fff"
-            @load="formCargando = false"
-          />
-          <q-inner-loading :showing="formCargando" color="primary">
-            <q-spinner-dots size="40px" />
-            <div class="text-caption q-mt-sm">Cargando formulario…</div>
-          </q-inner-loading>
-        </div>
-      </section>
-
       <div v-if="cargando" class="q-card tarjeta panel carga-muestra" aria-live="polite">
         <q-spinner-dots color="primary" size="34px" />
         <div>
@@ -279,16 +283,12 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <q-banner
-        v-else-if="error && !muestra && !errorFormato"
-        class="status-danger q-mb-lg"
-        rounded
-        role="alert"
-        aria-live="assertive"
-      >
-        <template #avatar><q-icon name="error_outline" /></template>
-        {{ error }}
-      </q-banner>
+      <div v-else-if="error && !muestra && !errorFormato" ref="avisoError">
+        <q-banner class="status-danger q-mb-lg" rounded role="alert" aria-live="assertive">
+          <template #avatar><q-icon name="error_outline" /></template>
+          {{ error }}
+        </q-banner>
+      </div>
 
       <div v-if="muestra" ref="resultados" class="resultados">
         <section class="q-card tarjeta panel q-mb-lg">
@@ -344,12 +344,15 @@ onBeforeUnmount(() => {
               <template v-if="muestra.informeDisponible">
                 <q-banner class="status-success" rounded>
                   <template #avatar><q-icon name="description" /></template>
-                  Tu informe está disponible para descarga.
+                  {{ muestra.informeDescargable ? 'Tu informe está disponible para descarga.' : 'El laboratorio publicó tu informe. Abre el enlace privado recibido por correo y completa la encuesta para descargarlo.' }}
                 </q-banner>
-                <q-btn class="btn-primary" label="Ver informe" icon="description" @click="$q.notify({ type: 'info', message: 'Descarga demostrativa: el PDF real se habilitará próximamente.' })" />
+                <q-btn v-if="muestra.informeDescargable" class="btn-primary" label="Descargar informe PDF" icon="download" :loading="descargandoInforme" @click="descargarInforme" />
+                <q-btn v-else-if="codigoPrivado" class="btn-primary" label="Completar encuesta" icon="rate_review" :to="{name:'encuesta',params:{codigo:codigoNormalizado}}" />
               </template>
             </section>
 
+            <q-banner v-if="enviado" class="status-success q-mb-md" rounded>Tu respuesta y sus documentos quedaron registrados para revisión.</q-banner>
+            <section v-if="muestra.incidentes?.some(i=>!i.requiereRespuesta)" class="q-card tarjeta panel q-mb-md"><h2 class="panel-title">Incidencias y respuestas</h2><div v-for="inc in muestra.incidentes.filter(i=>!i.requiereRespuesta)" :key="inc.id" class="q-mb-md"><strong>{{ inc.status }}</strong><p>{{ inc.text }}</p></div></section>
             <section v-if="incidenciaAbierta" class="q-card tarjeta panel">
               <h2 class="panel-title">Necesitamos información</h2>
               <p>{{ incidenciaAbierta.text }}</p>
@@ -359,14 +362,44 @@ onBeforeUnmount(() => {
               <q-banner v-if="error" class="status-danger q-mb-md" rounded aria-live="polite">
                 {{ error }}
               </q-banner>
+              <q-banner v-if="!codigoPrivado" class="bg-orange-1 q-mb-md">Para responder, abre el enlace privado que recibiste por correo.</q-banner>
+              <q-file v-model="archivosRespuesta" multiple outlined use-chips accept=".pdf,.png,.jpg,.jpeg" label="Documentos de apoyo (opcional)" hint="Hasta 2 archivos PDF, PNG o JPG de 1 MB cada uno" :disable="!codigoPrivado || enviandoRespuesta" class="q-mb-md" />
               <q-input v-model="respuesta" type="textarea" outlined label="Tu respuesta" rows="3" :disable="enviado" />
-              <q-btn class="btn-primary full-width q-mt-md" label="Enviar respuesta" icon="send" :disable="!respuesta.trim() || enviado" @click="enviarRespuesta" />
+              <q-btn class="btn-primary full-width q-mt-md" label="Enviar respuesta" icon="send" :disable="!respuesta.trim() || enviado || !codigoPrivado" :loading="enviandoRespuesta" @click="enviarRespuesta" />
             </section>
           </div>
         </div>
       </div>
 
-      <p class="text-caption muted q-mt-xl">La consulta muestra únicamente información autorizada para compartir.</p>
+      <p class="text-caption muted q-mt-md q-mb-lg">La consulta muestra únicamente información autorizada para compartir.</p>
+
+      <!-- Formulario de contacto embebido: se rellena aquí mismo al entrar a consulta -->
+      <section class="formulario-embebido q-mb-xl">
+        <div class="text-subtitle1 text-weight-medium q-mb-xs">
+          <q-icon name="description" color="primary" class="q-mr-xs" />
+          Formulario de contacto LABFICAT
+        </div>
+        <p class="muted q-mb-sm">
+          Canal de comunicación directa con el laboratorio: envía solicitudes
+          generales, novedades, sugerencias o solicita la creación de tu cuenta
+          de usuario. Los reciben los administradores y personal encargado,
+          quienes darán seguimiento a tu solicitud.
+        </p>
+        <div class="formulario-embebido__marco">
+          <iframe
+            :src="FORM_URL"
+            title="Formulario de contacto LABFICAT"
+            allow="clipboard-write"
+            allowfullscreen
+            style="display: block; width: 100%; height: 78vh; min-height: 640px; border: 0; background: #fff"
+            @load="formCargando = false"
+          />
+          <q-inner-loading :showing="formCargando" color="primary">
+            <q-spinner-dots size="40px" />
+            <div class="text-caption q-mt-sm">Cargando formulario…</div>
+          </q-inner-loading>
+        </div>
+      </section>
     </div>
 
     <div class="particulas-ascendentes" aria-hidden="true">
@@ -589,6 +622,17 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: 360px;
   justify-self: end;
+}
+
+// En pantallas anchas el arte va a la derecha. Su SVG es cuadrado
+// (viewBox 360×360) y el matraz termina en y≈316, así que sobran ~44px de
+// espacio vacío por debajo: al ser la columna más alta alargaba la sección
+// y dejaba un gran hueco entre el botón Consultar y lo que sigue. Se
+// recortan para que el vacío quede solo de los márgenes.
+@media (min-width: 769px) {
+  .consulta-hero__arte {
+    margin-bottom: -36px;
+  }
 }
 
 // Formulario de contacto embebido (Microsoft Forms) dentro de la consulta

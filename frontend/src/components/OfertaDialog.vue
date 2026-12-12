@@ -10,6 +10,7 @@ import { ref, watch, onBeforeUnmount } from 'vue'
 import { get, post } from '@/services/api.service'
 import { obtenerPdf } from '@/services/pdf.service'
 import { useNotificar } from '@/composables/useNotificar'
+import { useRefrescoVisible } from '@/composables/useRefrescoVisible'
 
 const abierto = defineModel({ type: Boolean })
 const props = defineProps({ solicitud: String, origen: Object })
@@ -37,6 +38,21 @@ const pdf = ref('')
 let clave = ''
 let busquedaTimer
 let busquedaVersion = 0
+useRefrescoVisible(async vigente => {
+  if (!abierto.value || ocupado.value || !id.value || !documento.value) return
+  const solicitudActual = id.value
+  const anterior = documento.value
+  const actual = await get('/ofertas/' + solicitudActual)
+  if (!vigente() || !abierto.value || id.value !== solicitudActual) return
+  documento.value = actual
+  if (actual.firmada !== anterior.firmada || actual.rechazada !== anterior.rechazada) {
+    const url = await obtenerPdf('/ofertas/' + solicitudActual + '/pdf')
+    if (!vigente() || !abierto.value || id.value !== solicitudActual) return URL.revokeObjectURL(url)
+    limpiarPdf()
+    pdf.value = url
+    emit('guardado')
+  }
+})
 const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const conValor = valor => String(valor ?? '').trim().length > 0
 const vigenciaValida = valor => valor >= fechaMinima.value || 'Elige hoy o una fecha posterior'

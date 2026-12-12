@@ -6,9 +6,8 @@ import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
 /**
  * /views/NotificacionesView.vue
- * Bandeja de correo SIMULADO (RF-111/112, RNF-019). Muestra las notificaciones
- * automáticas del sistema y permite encolar manuales, simular el resultado del
- * envío y reenviar las fallidas (máx. 3 intentos).
+ * Bandeja de correo (RF-111/112, RNF-019). Muestra las notificaciones
+ * automáticas del sistema y permite encolar manuales, enviar correos y reenviar las fallidas (máx. 3 intentos).
  *
  * La tabla plana se presenta como una BANDEJA de correo (estilo Skiff Mail):
  * círculo de tipo, asunto en negrita con destinatario debajo, chip de estado
@@ -175,29 +174,15 @@ const guardar = async () => {
   }
 }
 
-// --- Simular envío / fallo / reenvío -----------------------------------------
-const simularEnvio = async (notificacion) => {
+// --- Envío real y reintentos -------------------------------------------------
+const enviarCorreo = async (notificacion) => {
   const aceptado = await confirmar({
-    titulo: 'Simular envío exitoso',
-    mensaje: `Se marcará "${notificacion.asunto}" como enviada (simulado, RNF-019).`,
-    textoOk: 'Marcar enviada',
-    color: 'positive',
-    icono: 'mark_email_read',
+    titulo: 'Enviar correo',
+    mensaje: `Se enviará "${notificacion.asunto}" a ${notificacion.correo_destino || 'un cliente sin correo registrado'}.`,
+    textoOk: 'Enviar ahora', color: 'positive', icono: 'send',
   })
   if (!aceptado) return
   await enviarEstado(notificacion, { estado: 'enviada' })
-}
-
-const simularFallo = async (notificacion) => {
-  const aceptado = await confirmar({
-    titulo: 'Simular envío fallido',
-    mensaje: `Se marcará "${notificacion.asunto}" como fallida con un error simulado.`,
-    textoOk: 'Marcar fallida',
-    color: 'negative',
-    icono: 'error_outline',
-  })
-  if (!aceptado) return
-  await enviarEstado(notificacion, { estado: 'fallida', error: 'Error simulado del servidor de correo' })
 }
 
 const reenviar = async (notificacion) => {
@@ -207,6 +192,7 @@ const reenviar = async (notificacion) => {
     await cargar()
   } catch (e) {
     notificarError(e)
+    await cargar()
   }
 }
 
@@ -217,6 +203,7 @@ const enviarEstado = async (notificacion, body) => {
     await cargar()
   } catch (e) {
     notificarError(e)
+    await cargar()
   }
 }
 </script>
@@ -226,7 +213,7 @@ const enviarEstado = async (notificacion, body) => {
     <div class="contenedor-app" data-tour="vista-notificaciones">
       <EncabezadoPagina
         titulo="Notificaciones"
-        subtitulo="Bandeja de correo simulado"
+        subtitulo="Correos y notificaciones del laboratorio"
         icono="mail"
       >
         <template #acciones>
@@ -336,12 +323,11 @@ const enviarEstado = async (notificacion, body) => {
               </div>
 
               <!-- 5. Acciones: botones con tooltip, visibles al pasar el mouse -->
-              <div v-if="auth.puedeEditar && (n.estado === 'pendiente' || (n.estado === 'fallida' && n.intentos < 3))" class="fila__acciones">
+              <div v-if="auth.puedeEditar && (['pendiente', 'fallida'].includes(n.estado) && n.intentos < 3)" class="fila__acciones">
                 <template v-if="n.estado === 'pendiente'">
                   <AccionesRegistro compacto
                     :principal="{ id: 'enviar', icono: 'send', label: 'Enviar ahora' }"
-                    :opciones="[{ id: 'cancelar', icono: 'cancel', label: 'Cancelar', peligro: true }]"
-                    @accion="(accion) => accion === 'enviar' ? simularEnvio(n) : simularFallo(n)" />
+                    @accion="enviarCorreo(n)" />
                 </template>
                 <AccionesRegistro v-else compacto
                   :principal="{ id: 'reenviar', icono: 'refresh', label: `Reenviar (${n.intentos + 1}/3)` }"
@@ -396,7 +382,7 @@ const enviarEstado = async (notificacion, body) => {
           <span class="dlg-notif__icono"><q-icon name="mail" size="26px" /></span>
           <div class="dlg-notif__textos">
             <div class="dlg-notif__titulo">Nueva notificación</div>
-            <div class="dlg-notif__subtitulo">Se encola en la bandeja de correo simulado</div>
+            <div class="dlg-notif__subtitulo">Se prepara en la bandeja para su envío</div>
           </div>
           <q-space />
           <q-btn v-close-popup flat round dense icon="close" color="white" class="dlg-notif__cerrar" />

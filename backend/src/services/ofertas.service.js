@@ -9,7 +9,7 @@ import Pago from '../models/Pago.js';
 import Secuencia from '../models/Secuencia.js';
 import { httpError } from '../utils/responses.js';
 import { generarOferta, validarFirma, firmarOferta, generarRecibo } from './oferta-pdf.js';
-import { enviarCorreo, comprobarCorreo, nuevoToken, huella, enlace, remitenteCorreo } from './correo.service.js';
+import { enviarCorreo, correoConAccion, comprobarCorreo, nuevoToken, huella, enlace, remitenteCorreo } from './correo.service.js';
 
 const campos = ['ciudad','departamento','cargo','contacto','clasificacion','vigencia','entrega','responsable','cargoResponsable','observaciones'];
 function texto(valor, campo, max = 160) {
@@ -145,7 +145,8 @@ export async function enviar(id, destino) {
         { token: huella(token), vence: new Date(Date.now()+86400000) });
       if (!vigente.matchedCount) throw httpError(409, 'El cliente ya respondió a esta oferta.');
       await enviarCorreo(oferta.correo, 'LABFICAT · Firma tu oferta ' + oferta.numero,
-        'Revisa la oferta adjunta y firma su aceptación en las próximas 24 horas: ' + enlace('firmar-oferta',token), adjunto(oferta));
+        'Revisa la oferta adjunta y firma su aceptación en las próximas 24 horas: ' + enlace('firmar-oferta',token), adjunto(oferta),
+        correoConAccion({ titulo: 'Revisa tu oferta ' + oferta.numero, mensaje: 'Adjuntamos el PDF de tu oferta. Puedes revisar sus condiciones y aceptar con tu firma. Tu respuesta se reflejará en LABFICAT.', url: enlace('firmar-oferta',token), boton: 'Revisar y aceptar oferta' }));
       await Oferta.updateOne({ _id: oferta._id }, { $set: { enviada: new Date() }, $push: { envios: envio } });
       await Cotizacion.updateOne({ _id: oferta.cotizacion, estado: { $in: ['borrador', 'envio_fallido'] } },
         { estado: 'enviada', enviada_por_correo: true });

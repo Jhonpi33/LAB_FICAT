@@ -102,7 +102,7 @@ const accesos = [
   { name: 'informes', titulo: 'Informes', descripcion: 'Informes de resultados', icono: 'description', soloStaff: true },
   { name: 'disposiciones', titulo: 'Disposición', descripcion: 'Devolución o desecho de muestras', icono: 'archive', soloStaff: true },
   { name: 'incidencias', titulo: 'Incidencias', descripcion: 'Novedades y demoras', icono: 'report_problem', soloStaff: true },
-  { name: 'notificaciones', titulo: 'Notificaciones', descripcion: 'Bandeja de correo simulado', icono: 'mail', soloStaff: true },
+  { name: 'notificaciones', titulo: 'Notificaciones', descripcion: 'Correos, avisos y reintentos', icono: 'mail', soloStaff: true },
   { name: 'usuarios', titulo: 'Usuarios', descripcion: 'Cuentas del personal', icono: 'manage_accounts', soloAdmin: true },
   { name: 'seguimiento', titulo: 'Consulta pública', descripcion: 'Así ve el cliente su muestra', icono: 'travel_explore' },
 ]

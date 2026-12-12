@@ -1,3 +1,4 @@
+import Notificacion from '../models/Notificacion.js';
 import mongoose from 'mongoose';
 import Disposicion from '../models/Disposicion.js';
 import Muestra from '../models/Muestra.js';
@@ -31,32 +32,29 @@ async function listar({ q }) {
 async function crear({ muestra_id, tipo, motivo, observacion, notificacion_cliente }, usuario) {
   validarId(muestra_id);
 
-  const muestra = await Muestra.findOne({ _id: muestra_id, eliminado: false });
-  if (!muestra) throw httpError(404, 'Muestra no encontrada');
-
-  const existente = await Disposicion.findOne({ muestra_id: muestra._id, eliminado: false });
-  if (existente) throw httpError(409, 'La muestra ya tiene una disposición registrada');
-
-  const disposicion = await Disposicion.create({
-    muestra_id: muestra._id,
-    tipo,
-    motivo,
-    observacion: observacion || '',
-    fecha_salida: new Date(),
-    notificacion_cliente: Boolean(notificacion_cliente),
-    realizada_por: usuario?.nombre || null
-  });
-
-  muestra.estado = tipo === 'devolucion' ? 'devuelta' : 'desechada';
-  muestra.pendiente_disposicion = false;
-  await muestra.save();
-
-  await registrarEvento({
-    muestra_id: muestra._id,
-    tipo_evento: 'cierre',
-    descripcion: `Muestra ${tipo === 'devolucion' ? 'devuelta al cliente' : 'desechada'}: ${motivo}`,
-    visible_cliente: true,
-    usuario_id: usuario?.id || null
+  let muestra;
+  const disposicion = await mongoose.connection.transaction(async session => {
+    muestra = await Muestra.findOneAndUpdate({ _id: muestra_id, eliminado: false }, { $inc:{__v:1} }, {new:true,session});
+    if (!muestra) throw httpError(404, 'Muestra no encontrada');
+    if (await Disposicion.exists({muestra_id}).session(session)) throw httpError(409,'La muestra ya tiene una disposición registrada');
+    if (!['resultados_validados','cerrada','en_almacen'].includes(muestra.estado))
+      throw httpError(409,'Finaliza y valida el análisis antes de registrar la salida física.');
+    if (tipo === 'desecho') {
+      if (!muestra.fecha_inicio_conservacion || !muestra.fecha_limite_conservacion)
+        throw httpError(409,'Registra el periodo de conservación antes del desecho.');
+      if (muestra.fecha_limite_conservacion > new Date()) throw httpError(409,'Todavía no terminó el periodo de conservación de siete días hábiles.');
+      const aviso=await Notificacion.findOne({_id:muestra.aviso_disposicion_id,muestra_id,estado:'enviada',eliminado:false}).session(session);
+      if (!aviso?.fecha_envio || aviso.fecha_envio > new Date()) throw httpError(409,'Envía el aviso previo al cliente antes de registrar el desecho.');
+    }
+    const [registro]=await Disposicion.create([{muestra_id,tipo,motivo,observacion:observacion || '',
+      fecha_salida:new Date(),notificacion_cliente:Boolean(notificacion_cliente),realizada_por:usuario?.nombre || null}],{session});
+    const anterior=muestra.estado;
+    muestra.estado=tipo === 'devolucion' ? 'devuelta' : 'desechada';
+    muestra.pendiente_disposicion=false;
+    await muestra.save({session});
+    await registrarEvento({muestra_id,tipo_evento:'cierre',estado_anterior:anterior,estado_nuevo:muestra.estado,
+      descripcion:`Muestra ${tipo === 'devolucion' ? 'devuelta al cliente' : 'desechada'}: ${motivo}`,visible_cliente:true,usuario_id:usuario?.id || null},session);
+    return registro;
   });
 
   if (notificacion_cliente) {

@@ -13,7 +13,8 @@ const auth = useAuthStore()
  * El tipo de cliente (interno/externo) lo deriva el backend (RF-003).
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useRefrescoVisible } from '@/composables/useRefrescoVisible'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import RecepcionDialog from '@/components/RecepcionDialog.vue'
@@ -30,6 +31,7 @@ import { requerido, seleccionRequerida } from '@/utils/reglas'
 
 const general = useGeneralStore()
 const router = useRouter()
+const route = useRoute()
 const { notificarOk, notificarError } = useNotificar()
 const { confirmar } = useConfirmar()
 
@@ -115,9 +117,9 @@ function opcionesSolicitud(solicitud) {
   const opciones = []
   if (solicitud.tieneOferta && ['muestra', 'pago'].includes(accionPrincipalSolicitud(solicitud)?.id)) opciones.push({ id: 'oferta', icono: 'description', label: 'Ver oferta PDF' })
   if (['aceptada', 'pagada'].includes(solicitud.estado)) opciones.push({ id: 'recepcion', icono: 'description', label: 'Documento de recepción' })
-  opciones.push({ id: 'editar', icono: 'edit', label: 'Editar solicitud' })
-  if (auth.puedeEditar && !solicitud.tieneOferta && !solicitud.cotizacionId && solicitud.estado !== 'pagada')
-    opciones.push({ id: 'estado', icono: 'swap_horiz', label: 'Cambiar estado' })
+  if (solicitud.estado === 'pendiente' && !solicitud.cotizacionId) opciones.push({ id: 'editar', icono: 'edit', label: 'Editar solicitud' })
+  if (auth.puedeEditar && !solicitud.tieneOferta && !solicitud.cotizacionId && solicitud.estado === 'pendiente')
+    opciones.push({ id: 'estado', icono: 'swap_horiz', label: 'Rechazar solicitud' })
   if (!solicitud.tieneOferta && !solicitud.cotizacionId && !solicitud.tieneMuestra && auth.esAdmin) opciones.push({ id: 'eliminar', icono: 'delete_outline', label: 'Eliminar solicitud', peligro: true })
   return opciones
 }
@@ -158,7 +160,16 @@ const cargar = async () => {
   }
 }
 
-onMounted(cargar)
+onMounted(async () => {
+  await cargar()
+  const origen=solicitudes.value.find(s=>s._id===route.query.cotizar && s.estado==='pendiente')
+  if(origen && auth.puedeEditar) cotizarSolicitud(origen)
+})
+useRefrescoVisible(async vigente => {
+  if (cargando.value) return
+  const lista = await get('/solicitudes')
+  if (vigente()) solicitudes.value = lista
+})
 
 // --- Formulario --------------------------------------------------------------
 const dialogo = ref(false)
@@ -229,7 +240,7 @@ const estadoNuevo = ref('pendiente')
 
 const abrirCambioEstado = (solicitud) => {
   solicitudParaEstado.value = solicitud
-  estadoNuevo.value = solicitud.estado
+  estadoNuevo.value = 'rechazada'
   dialogoEstado.value = true
 }
 
@@ -406,7 +417,7 @@ const prioridadLabel = (p) => PRIORIDADES.find((x) => x.value === p)?.label || p
         </q-card-section>
 
         <q-card-section class="q-gutter-md">
-          <q-select v-model="estadoNuevo" outlined dense :options="ESTADOS.filter(estado => estado.value !== 'pagada')" emit-value map-options label="Estado *" />
+          <q-select v-model="estadoNuevo" outlined dense :options="[{label:'Rechazada',value:'rechazada'}]" emit-value map-options label="Estado *" />
         </q-card-section>
 
         <q-card-actions align="right" class="q-px-md q-pb-md">

@@ -1,3 +1,4 @@
+import { analisisVigentes } from './analisis-vigentes.js';
 import mongoose from 'mongoose';
 import Analisis from '../models/AnalisisMuestra.js';
 import { generarInformePdf } from './informe-pdf.js';
@@ -50,12 +51,12 @@ async function generar(muestraId, usuario) {
       throw httpError(400, 'La muestra debe tener los resultados validados para generar el informe');
     }
 
-    const [totalAnalisis, analisisSinValidar] = await Promise.all([
-      Analisis.countDocuments({ muestra_id: muestra._id }).session(session),
-      Analisis.countDocuments({ muestra_id: muestra._id, estado: { $ne: 'validado' } }).session(session)
-    ]);
-    if (totalAnalisis === 0) throw httpError(400, 'La muestra no tiene análisis para incluir en el informe');
-    if (analisisSinValidar > 0) throw httpError(400, 'La muestra todavía tiene análisis sin validar');
+    const resultados = analisisVigentes(await Analisis.find({ muestra_id: muestraId })
+      .populate('parametro_id', 'nombre').sort({ _id: 1 }).session(session));
+    if (!resultados.length) throw httpError(400, 'La muestra no tiene análisis para incluir en el informe');
+    const parametros = new Set(resultados.filter(a => a.estado === 'validado').map(a => String(a.parametro_id?._id || a.parametro_id)));
+    if (resultados.some(a => a.estado !== 'validado') || muestra.parametros_ids.some(id => !parametros.has(String(id))))
+      throw httpError(400, 'La muestra todavía tiene análisis sin validar');
 
     const anterior = await Informe.findOne({ muestra_id: muestra._id, eliminado: false }).sort({ version: -1 }).session(session);
 
@@ -69,7 +70,6 @@ async function generar(muestraId, usuario) {
       fecha_generacion: new Date()
     });
 
-    const resultados = await Analisis.find({ muestra_id: muestraId }).populate('parametro_id', 'nombre').sort({ _id: 1 }).session(session);
     informe.pdf = await generarInformePdf(informe, muestra, resultados);
     await informe.save({ session });
     return informe._id;

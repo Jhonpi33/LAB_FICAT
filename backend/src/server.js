@@ -1,4 +1,6 @@
 import app from './app.js';
+import { procesarNotificacionesAutomaticas } from './services/notificaciones.service.js';
+import { programarAvisosConservacion } from './services/inventario.service.js';
 import mongoose from 'mongoose';
 import config from './config/env.js';
 import { connectDB } from './config/database.js';
@@ -13,7 +15,11 @@ async function main() {
   // Atlas tarde o rechace temporalmente la conexión. Mongo reintenta aparte.
   void connectDB();
   const correoTimer = setInterval(() => {
-    if (mongoose.connection.readyState === 1) void procesarCorreosOferta();
+    if (mongoose.connection.readyState === 1) {
+      void procesarCorreosOferta();
+      void procesarNotificacionesAutomaticas();
+      void programarAvisosConservacion();
+    }
   }, 15000);
   correoTimer.unref();
 

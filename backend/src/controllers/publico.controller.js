@@ -12,7 +12,7 @@ async function consultarMuestra(req, res, next) {
 
 async function responderIncidencia(req, res, next) {
   try {
-    const datos = await service.responderIncidencia(req.params.id, req.body.mensaje);
+    const datos = await service.responderIncidencia(req.params.id, req.body.mensaje, req.body.codigo, req.body.adjuntos);
     return ok(res, datos, 'Respuesta registrada correctamente');
   } catch (err) {
     next(err);
