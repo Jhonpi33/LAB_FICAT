@@ -28,6 +28,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/services/seguimiento', () => mocks)
 vi.mock('@/store/Auth', () => ({ useAuthStore: () => ({ estaAutenticado: false }) }))
+// Integración con DV: la vista también monta el asistente público y usa
+// el cliente HTTP — se stubean para no arrastrar Pinia/axios a los tests.
+vi.mock('@/store/Asistente', () => ({
+  useAsistenteStore: () => ({ configurar: vi.fn() }),
+}))
+vi.mock('@/components/Asistente/AsistenteFlotante.vue', () => ({
+  default: { name: 'AsistenteFlotante', template: '<div class="asistente-stub" />' },
+}))
+vi.mock('@/plugins/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('animejs', () => ({
   animate: vi.fn(() => ({ revert: vi.fn() })),
   createTimeline: vi.fn(() => ({})),
