@@ -27,7 +27,7 @@ defineProps({
           <q-avatar
             v-if="icono"
             square
-            size="50px"
+            size="clamp(42px, 3.5vw, 58px)"
             color="primary"
             text-color="white"
             class="q-mr-md encabezado-pagina__icono"
@@ -53,7 +53,7 @@ defineProps({
 
 <style scoped lang="scss">
 .encabezado-pagina {
-  margin-bottom: 24px;
+  margin-bottom: clamp(18px, 2.2vw, 32px);
   .titulo-vista { color: #1b5e20; font-weight: 800; letter-spacing: -.01em; }
   &__icono {
     border-radius: 14px;
@@ -62,5 +62,11 @@ defineProps({
   }
   &__subtitulo { margin: 8px 0 0; }
   &__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+}
+@media (max-width: 600px) {
+  .encabezado-pagina :deep(.row.items-center.no-wrap) { align-items: flex-start; }
+  .encabezado-pagina :deep(.q-avatar) { width: 42px !important; height: 42px !important; margin-right: 12px; }
+  .encabezado-pagina__acciones { justify-content: flex-start; }
+  .encabezado-pagina__subtitulo { font-size: 11px; white-space: normal; }
 }
 </style>

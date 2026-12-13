@@ -11,6 +11,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
+import SelectorVista from '@/components/SelectorVista.vue'
+import { useVistaRegistros } from '@/composables/useVistaRegistros'
 import AccionesRegistro from '@/components/AccionesRegistro.vue'
 
 import { get, put, patch } from '@/services/api.service'
@@ -30,6 +32,8 @@ const ETAPA_LABEL = { ingresada: 'Ingresada', en_proceso: 'En proceso', en_anali
 const ETAPA_COLOR = { ingresada: 'grey-6', en_proceso: 'info', en_analisis: 'purple-9', resultados_validados: 'positive' }
 const ESTADO_ANALISIS_LABEL = { en_curso: 'En curso', completado: 'Completado', validado: 'Validado' }
 
+const vistaRegistros = useVistaRegistros('resultados')
+let peticionAnalisis = 0
 const muestras = ref([])
 const muestraSeleccionada = ref(null)
 const analisis = ref([])
@@ -53,7 +57,7 @@ const etapaSiguiente = computed(() => {
 })
 const hayEtapaSiguiente = computed(() => Boolean(etapaSiguiente.value))
 const puedeAvanzar = computed(() => etapaSiguiente.value !== 'resultados_validados'
-  || (!cargandoAnalisis.value && analisis.value.length > 0 && analisis.value.every(item => item.estado === 'validado')))
+  || (!cargandoAnalisis.value && analisis.value.length > 0 && analisis.value.filter(item => !item.historico).every(item => item.estado === 'validado')))
 
 const cargar = async () => {
   cargando.value = true
@@ -68,14 +72,18 @@ const cargar = async () => {
 }
 
 const cargarAnalisis = async () => {
-  if (!muestraSeleccionada.value) return
+  const id = muestraSeleccionada.value?._id
+  if (!id) return
+  const peticion = ++peticionAnalisis
+  analisis.value = []
   cargandoAnalisis.value = true
   try {
-    analisis.value = await get(`/analisis/muestra/${muestraSeleccionada.value._id}`)
+    const datos = await get(`/analisis/muestra/${id}`)
+    if (peticion === peticionAnalisis) analisis.value = datos
   } catch (e) {
-    notificarError(e)
+    if (peticion === peticionAnalisis) notificarError(e)
   } finally {
-    cargandoAnalisis.value = false
+    if (peticion === peticionAnalisis) cargandoAnalisis.value = false
   }
 }
 
@@ -103,6 +111,7 @@ const abrirResultado = (item) => {
 }
 
 const guardarResultado = async () => {
+  if (!formulario.value.resultado.trim() || !auth.puedeEditar) return
   guardando.value = true
   try {
     const respuesta = await put(`/analisis/${analisisEditando.value._id}/resultado`, {
@@ -143,8 +152,7 @@ const abrirDevolver = (item) => {
 
 const confirmarDevolver = async () => {
   if (!motivo.value.trim()) return
-  await enviarEstado(analisisParaDevolver.value, { estado: 'en_curso', motivo: motivo.value.trim() })
-  dialogoDevolver.value = false
+  if (await enviarEstado(analisisParaDevolver.value, { estado: 'en_curso', motivo: motivo.value.trim() })) dialogoDevolver.value = false
 }
 
 const enviarEstado = async (item, body) => {
@@ -152,8 +160,10 @@ const enviarEstado = async (item, body) => {
     const respuesta = await patch(`/analisis/${item._id}/estado`, body)
     notificarOk(respuesta.mensaje)
     await cargarAnalisis()
+    return true
   } catch (e) {
     notificarError(e)
+    return false
   }
 }
 
@@ -235,7 +245,7 @@ const avanzarEtapa = async () => {
         <div class="col-12 col-md-8">
           <template v-if="muestraSeleccionada">
             <q-card v-aparecer="45" flat class="tarjeta superficie-bandeja q-mb-md">
-              <q-card-section class="row items-center no-wrap">
+              <q-card-section class="row items-center q-gutter-sm">
                 <div>
                   <div class="row items-center q-gutter-x-sm">
                     <span class="mono text-h6 text-weight-bold text-primary">{{ muestraSeleccionada.codigo }}</span>
@@ -264,17 +274,18 @@ const avanzarEtapa = async () => {
             </q-card>
 
             <q-card v-aparecer="45" flat class="tarjeta superficie-bandeja">
-              <q-card-section class="row items-center no-wrap q-pb-none">
+              <q-card-section class="row items-center q-gutter-sm q-pb-none">
                 <div class="text-subtitle2 text-weight-bold">
                   Análisis por parámetro
                   <q-badge color="green-1" text-color="green-10" :label="analisis.length" class="q-ml-xs" />
                 </div>
                 <q-space />
+                <SelectorVista v-model="vistaRegistros" class="q-mr-sm" />
                 <q-spinner v-if="cargandoAnalisis" color="primary" size="24px" />
               </q-card-section>
 
               <q-card-section>
-                <q-list separator>
+                <q-list separator class="analisis-lista" :class="{ 'analisis-tarjetas': vistaRegistros === 'tarjetas' }">
                   <q-item v-for="item in analisis" :key="item._id">
                     <q-item-section>
                       <div class="row items-center q-gutter-x-sm">
@@ -285,15 +296,16 @@ const avanzarEtapa = async () => {
                         />
                       </div>
                       <div class="text-caption texto-suave">
-                        Ejecución #{{ item.numero_ejecucion }} · {{ item.parametro_id?.unidad || 'sin unidad' }}
+                        Ejecución #{{ item.numero_ejecucion }} <strong v-if="item.historico">· Histórica</strong> · {{ item.parametro_id?.unidad || 'sin unidad' }}
                         <template v-if="item.resultado"> · <span class="mono">{{ item.resultado }}<template v-if="item.valor !== null && item.valor !== undefined"> ({{ item.valor }})</template></span></template>
                       </div>
+                      <div v-if="item.motivo_repeticion" class="text-caption texto-suave">Motivo de repetición: {{ item.motivo_repeticion }}</div>
                       <div v-if="item.realizado_por || item.validado_por" class="text-caption texto-suave">
                         Realizado por {{ item.realizado_por }}<template v-if="item.validado_por"> · Validado por {{ item.validado_por }}</template>
                       </div>
                     </q-item-section>
 
-                    <q-item-section side>
+                    <q-item-section v-if="auth.puedeEditar && !item.historico && muestraSeleccionada.estado === 'en_analisis'" side>
                       <template v-if="item.estado === 'en_curso'">
                         <AccionesRegistro compacto :principal="{ id: 'resultado', icono: 'edit_note', label: 'Registrar resultado' }" @accion="abrirResultado(item)" />
                       </template>
@@ -390,3 +402,10 @@ const avanzarEtapa = async () => {
     </q-dialog>
   </q-page>
 </template>
+
+<style scoped>
+.analisis-lista :deep(.q-item) { flex-wrap:wrap; gap:12px; overflow-wrap:anywhere; }
+.analisis-tarjetas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; }
+.analisis-tarjetas :deep(.q-item) { border:1px solid #dce7df; border-radius:16px; padding:18px; align-content:space-between; }
+.analisis-tarjetas :deep(.q-item__section--side) { width:100%; padding-left:0; align-items:flex-start; }
+</style>

@@ -1,5 +1,10 @@
 import mongoose from 'mongoose';
 
+const adjuntoSchema = new mongoose.Schema({
+  nombre:{type:String,required:true},tipo:{type:String,required:true},tamano:{type:Number,required:true},
+  contenido:{type:Buffer,required:true,select:false}
+});
+
 // Respuesta embebida a una incidencia (cliente o interno).
 const respuestaSchema = new mongoose.Schema(
   {
@@ -10,6 +15,7 @@ const respuestaSchema = new mongoose.Schema(
     },
     usuario_id: { type: String, default: null },
     mensaje: { type: String, required: true },
+    adjuntos:{type:[adjuntoSchema],default:[]},
     fecha: { type: Date, default: Date.now },
     eliminado: { type: Boolean, default: false }
   },

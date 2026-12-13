@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 //
 // Cómo funciona:
 //   - Se genera desde un PAGO confirmado (RF-099/101).
-//   - "generada" -> "enviada" (correo simulado, RNF-019) o "anulada"/"error".
+//   - "generada" -> "enviada" (correo real de pruebas, RNF-019) o "anulada"/"error".
 //   - historial[] es una bitácora embebida de TODOS los cambios (RF-106).
 //   - documento guarda la respuesta de FACTUS SANDBOX (nunca pública, RNF-017).
 const historialSchema = new mongoose.Schema(
@@ -47,6 +47,8 @@ const facturaSchema = new mongoose.Schema(
       default: 'pendiente'
     },
     documento: { type: mongoose.Schema.Types.Mixed, default: null }, // respuesta Factus
+    envio_bloqueado_hasta: {type:Date,default:null},
+    fecha_envio: {type:Date,default:null},
     generado_por: { type: String, default: null },
     fecha_generacion: { type: Date, default: null },
     historial: { type: [historialSchema], default: [] },

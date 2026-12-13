@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import config from '../config/env.js';
 import { httpError } from '../utils/responses.js';
+import { plantillaCorreo } from './correo-plantilla.js';
+export { correoConAccion } from './correo-plantilla.js';
 
 export const nuevoToken = () => randomBytes(32).toString('hex');
 export const huella = (texto) => createHash('sha256').update(texto).digest('hex');
@@ -52,12 +54,13 @@ async function enviarGmail(mensaje) {
   if (!response.ok) throw new Error('Gmail API');
 }
 
-export async function enviarCorreo(to, subject, text, attachments = []) {
+export async function enviarCorreo(to, subject, text, attachments = [], html) {
   comprobarCorreo();
+  html ||= plantillaCorreo({ titulo: subject, mensaje: text });
   if (proveedor() !== 'resend') {
     try {
       await enviarGmail({
-        from: { name: 'LABFICAT', address: process.env.GMAIL_USER }, to, subject, text,
+        from: { name: 'LABFICAT', address: process.env.GMAIL_USER }, to, subject, text, html,
         attachments: attachments.map(adjunto => ({ ...adjunto, encoding: 'base64' })),
         disableFileAccess: true, disableUrlAccess: true
       });
@@ -71,7 +74,7 @@ export async function enviarCorreo(to, subject, text, attachments = []) {
     response = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(10000),
       headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.MAIL_FROM, to, subject, text, attachments })
+      body: JSON.stringify({ from: process.env.MAIL_FROM, to, subject, text, html, attachments })
     });
   } catch {
     throw httpError(503, 'El servicio de correo no responde. Inténtalo de nuevo.');

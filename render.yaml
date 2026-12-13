@@ -1,6 +1,7 @@
 services:
   - type: web
     name: labficat-dv-api
+    branch: DV
     runtime: node
     plan: free
     rootDir: backend
@@ -20,8 +21,23 @@ services:
         value: 12h
       - key: FRONTEND_URL
         value: https://labficat-dv-web.onrender.com
+      - key: PUBLIC_FRONTEND_URL
+        value: https://labficat-dv-web.onrender.com
+      - key: MAIL_PROVIDER
+        value: gmail-api
+      - key: GMAIL_USER
+        value: labficat2026@gmail.com
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: PRODUCCION_EMAIL
+        sync: false
   - type: web
     name: labficat-dv-web
+    branch: DV
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build

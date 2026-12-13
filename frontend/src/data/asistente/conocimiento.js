@@ -237,7 +237,7 @@ export const SECCIONES = [
     descripcion:
       'En Cotizaciones se genera la propuesta económica de una solicitud. Se seleccionan los parámetros y las cantidades, y el sistema calcula el subtotal y el total en pesos colombianos. La cotización puede estar en borrador, enviada, envío fallido, aceptada o rechazada. Desde aquí se puede descargar la oferta en PDF y registrar el envío al cliente.',
     pasos: [
-      'Pulsa «Generar cotización» desde la lista o desde la solicitud.',
+      'Pulsa «Solicitud y cotización» para una oferta completa o «Cotizar solicitud existente».',
       'Agrega los parámetros y las cantidades; revisa subtotal y total.',
       'Guarda, envía la oferta al cliente y espera la aceptación para continuar al pago.',
     ],
@@ -705,22 +705,34 @@ export const MENSAJE_BIENVENIDA = {
 /** Pasos del recorrido guiado. `ancla` debe coincidir con un data-tour del DOM. */
 export const PASOS_TOUR = [
   {
+    id: 'flujo-inicial', titulo: 'Del cliente al informe', ancla: null, ruta: null,
+    roles: ['admin', 'encargado', 'usuario'],
+    texto: 'Micro te acompaña durante el servicio. El laboratorio registra al cliente y su solicitud, prepara la oferta, coordina la aceptación y el pago cuando corresponda, recibe la muestra, analiza y publica el informe.',
+    lista: ['Cliente y solicitud → Oferta y aceptación.', 'Pago cuando corresponda → Recepción y análisis.', 'Validación → Informe, facturación y disposición.', 'El cliente consulta el avance con su código o enlace privado.'],
+  },
+  {
+    id: 'actualizaciones', titulo: 'Cómo te mantienes al día', ancla: null, ruta: null,
+    roles: ['admin', 'encargado', 'usuario'],
+    texto: 'Espera la confirmación al guardar un cambio. El Panel y el contador de notificaciones se consultan cada 30 segundos. En las demás secciones vuelve a cargar la lista o entra de nuevo para consultar cambios. En la consulta pública pulsa «Consultar».',
+    lista: ['Las acciones disponibles dependen de tu rol y de tus permisos de edición.', 'Micro explica los pasos; tú revisas y confirmas los datos de cada operación.', 'Puedes minimizar el chat y continuar la guía cuando lo necesites.'],
+  },
+  {
     id: 'bienvenida-menu',
     titulo: 'Tu punto de partida',
     ancla: 'menu',
     ruta: 'panel',
     roles: ['admin', 'encargado', 'usuario'],
     texto:
-      'Este es el menú principal de LAB_FICAT: desde aquí se abre cada sección de la aplicación. Pulsa la hamburguesa de la izquierda y el menú se despliega hacia abajo ocupando todo el ancho de la pantalla, con todas las opciones visibles de un vistazo. En la cabecera superior ves siempre la sección en la que estás, esta guía, las notificaciones pendientes y tu perfil con el botón de cerrar sesión. El menú se adapta a tu rol: solo aparecen las secciones que tienes permitidas.',
+      'Este es el menú principal de LAB_FICAT: desde aquí se abre cada sección de la aplicación. En una pantalla pequeña puedes desplegarlo con el botón de menú. En la cabecera superior ves siempre la sección en la que estás, esta guía, las notificaciones pendientes y tu perfil con el botón de cerrar sesión. El menú se adapta a tu rol: solo aparecen las secciones que tienes permitidas.',
     lista: [
-      'Hamburguesa (☰) a la izquierda: abre y cierra el menú completo.',
+      'Menú lateral: accesos a las secciones disponibles para tu cuenta.',
       'Todas las secciones en un solo plano, sin submenús ni niveles.',
       'Al elegir una opción, el menú se cierra solo y entras a la sección.',
       'La campana muestra las notificaciones pendientes; al pulsarla abres la bandeja.',
       'Tu perfil y «Cerrar sesión» quedan a la derecha de la cabecera.',
     ],
     instrucciones: [
-      'Pulsa la hamburguesa (☰) de la izquierda para desplegar el menú.',
+      'Localiza el menú lateral; en el móvil ábrelo con el botón de menú.',
       'Localiza la sección que necesitas; las que no corresponden a tu rol no aparecen.',
       'Haz clic en la opción: el menú se cierra y entras a la sección.',
       'Si vuelves a pulsar la hamburguesa, el menú se pliega de nuevo.',
@@ -752,7 +764,7 @@ export const PASOS_TOUR = [
   {
     id: 'panel-kpis',
     titulo: 'Indicadores y gráficas',
-    ancla: 'panel-kpis',
+    ancla: 'vista-panel',
     ruta: 'panel',
     roles: ['admin', 'encargado'],
     texto:
@@ -856,7 +868,7 @@ export const PASOS_TOUR = [
       'Unidad del resultado (%, g/100 g, mg/kg…).',
       'Estado activo o inactivo: los inactivos no aparecen en lo nuevo.',
       'Tabla con buscador para localizar un análisis rápido.',
-      'Solo administrador y encargado gestionan el catálogo.',
+      'Solo el administrador accede a la gestión del catálogo.',
     ],
     instrucciones: [
       'Pulsa «Nuevo parámetro».',
@@ -881,10 +893,10 @@ export const PASOS_TOUR = [
       'Se genera desde la lista o directamente desde la solicitud.',
     ],
     instrucciones: [
-      'Pulsa «Generar cotización» desde la lista o desde la solicitud.',
+      'Pulsa «Solicitud y cotización» para una oferta completa o «Cotizar solicitud existente».',
       'Agrega los parámetros del catálogo e indica la cantidad de cada uno.',
       'Revisa el subtotal y el total calculados automáticamente en pesos.',
-      'Guarda, descarga el PDF y registra el envío al cliente.',
+      'En la oferta completa firma y pulsa «Finalizar y ver PDF»; el correo para aceptación queda programado. En una solicitud existente pulsa «Generar cotización».',
       'Cuando el cliente la acepte, pásate a Pagos a registrar el pago.',
     ],
   },
@@ -1073,7 +1085,7 @@ export const PASOS_TOUR = [
     ruta: null,
     roles: ['admin', 'encargado', 'usuario'],
     texto:
-      'La consulta pública cierra el ciclo: con el código de la muestra cualquier persona puede ver el avance del servicio sin cuenta ni contraseña. Se muestran la etapa actual, el historial con fecha y hora, las novedades visibles, el estado de resultados e informe y la factura. Si una incidencia requiere la acción del cliente, este puede responder con texto y adjuntos, y al finalizar el servicio recibe el enlace de la encuesta de satisfacción.',
+      'La consulta pública cierra el ciclo: con el código de la muestra cualquier persona puede ver el avance del servicio sin cuenta ni contraseña. Se muestran la etapa actual, el historial con fecha y hora, las novedades visibles, el estado de resultados e informe y la factura. Si una incidencia requiere la acción del cliente, este puede responder con texto, y al finalizar el servicio recibe el enlace de la encuesta de satisfacción.',
     lista: [
       'Código con formato 0000-0000 (por ejemplo 0001-2026).',
       'Historial de eventos con fecha y hora.',
@@ -1085,7 +1097,7 @@ export const PASOS_TOUR = [
       'Entra a «Consulta de muestras» desde la pantalla de ingreso o desde el menú.',
       'Escribe el código de la muestra (formato 0000-0000) y pulsa buscar.',
       'Revisa etapa, historial, novedades, resultados, informe y factura.',
-      'Si te solicitan información, responde a la incidencia con texto y adjuntos.',
+      'Si te solicitan información, responde a la incidencia con texto.',
       'Al terminar el servicio, abre el enlace de la encuesta y califica del 1 al 5.',
     ],
   },

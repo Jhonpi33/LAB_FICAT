@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
 const route = useRoute()
-const lectura = new Set(['oferta', 'vista', 'historial', 'formato', 'respuestas'])
+const lectura = new Set(['oferta', 'vista', 'historial', 'formato', 'respuestas', 'inventario'])
 const permitida = accion => accion && (lectura.has(accion.id) || (['facturas', 'parametros', 'usuarios'].includes(route.name) ? auth.esAdmin : auth.puedeEditar))
 const props = defineProps({
   principal: { type: Object, default: null },

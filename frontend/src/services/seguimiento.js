@@ -11,8 +11,8 @@ export async function obtenerMuestraPublica(codigo) {
 }
 
 /** Registra la respuesta del cliente a una incidencia (RF-069/070). */
-export async function responderIncidencia(id, mensaje) {
-  return post(`/publico/incidencias/${id}/respuesta`, { mensaje })
+export async function responderIncidencia(id, mensaje, codigo, adjuntos = []) {
+  return post(`/publico/incidencias/${id}/respuesta`, { mensaje, codigo, adjuntos })
 }
 
 /** Envía la encuesta de satisfacción (RF-098). */

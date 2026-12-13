@@ -1,7 +1,11 @@
 <script setup>
+import SelectorVista from '@/components/SelectorVista.vue'
+import { useVistaRegistros } from '@/composables/useVistaRegistros'
+const vistaRegistros = useVistaRegistros('muestras', 'tarjetas')
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
 import FormatosMuestra from '@/components/FormatosMuestra.vue'
+import InventarioMuestraDialog from '@/components/InventarioMuestraDialog.vue'
 import AccionesRegistro from '@/components/AccionesRegistro.vue'
 import RecepcionDialog from '@/components/RecepcionDialog.vue'
 /**
@@ -27,6 +31,7 @@ const router = useRouter()
 const general = useGeneralStore()
 const { notificarOk, notificarError, notificarInfo } = useNotificar()
 const { confirmar } = useConfirmar()
+const inventarioDialog = ref(null)
 const recepcionAbierta = ref(false)
 const muestraParaFirma = ref(null)
 const enviandoConfirmacion = ref(null)
@@ -264,7 +269,7 @@ const avanzarEtapa = async (muestra) => {
   }
 }
 function opcionesMuestra(muestra) {
-  const opciones = []
+  const opciones = [{ id:'inventario', icono:'inventory_2', label:'Rótulo, ubicación y conservación' }]
   if (!auth.puedeEditar) return opciones
   if (muestra.estado_recepcion === 'pendiente') {
     opciones.push({ id: 'aceptar', icono: 'check_circle', label: 'Aceptar recepción' })
@@ -285,6 +290,7 @@ function accionPrincipalMuestra(muestra) {
     label: muestra.estado_recepcion === 'pendiente' ? 'Recepción y firma' : 'Ver recepción' }
 }
 function ejecutarAccionMuestra(muestra, accion) {
+  if (accion === 'inventario') inventarioDialog.value?.abrir(muestra._id)
   if (accion === 'formato') abrirFormato(muestra)
   if (accion === 'confirmacion') reintentarConfirmacion(muestra)
   if (accion === 'aceptar') aceptar(muestra)
@@ -331,6 +337,7 @@ function ejecutarAccionMuestra(muestra, accion) {
 
       <section class="muestras-panel" aria-label="Inventario de muestras">
         <div class="muestras-panel__barra">
+          <SelectorVista v-model="vistaRegistros" />
           <div><h2>Inventario</h2><p>{{ muestrasFiltradas.length }} {{ muestrasFiltradas.length === 1 ? 'muestra' : 'muestras' }} en esta vista</p></div>
           <q-input v-model="busqueda" outlined dense clearable class="muestras-panel__buscar"
             placeholder="Buscar código, muestra o cliente" aria-label="Buscar muestras">
@@ -343,7 +350,7 @@ function ejecutarAccionMuestra(muestra, accion) {
           <strong>{{ busqueda || filtroRecepcion !== 'todas' ? 'No hay muestras con este filtro' : 'Aún no hay muestras registradas' }}</strong>
           <span>Prueba otra búsqueda o cambia el estado de recepción.</span>
         </div>
-        <div v-else class="muestras-grid">
+        <div v-else class="muestras-grid" :class="'coleccion--' + vistaRegistros">
           <article v-for="muestra in muestrasPagina" :key="muestra._id" class="muestra-card" :class="`muestra-card--${muestra.estado_recepcion || 'pendiente'}`">
             <div class="muestra-card__cabecera">
               <span class="muestra-card__codigo"><q-icon name="science" size="18px" /> {{ muestra.codigo }}</span>
@@ -377,6 +384,7 @@ function ejecutarAccionMuestra(muestra, accion) {
     <RecepcionDialog v-model="recepcionAbierta" :muestra="muestraParaFirma" />
 
     <!-- Formulario de registro de muestra -->
+    <InventarioMuestraDialog ref="inventarioDialog" @guardado="cargar" />
     <q-dialog v-model="dialogo" persistent @show="formularioRef?.resetValidation()">
       <q-card class="dialog-card" style="width: 680px">
         <q-card-section class="bg-primary text-white row items-center no-wrap q-px-lg q-py-md">
@@ -561,4 +569,12 @@ function ejecutarAccionMuestra(muestra, accion) {
 @media (max-width: 1100px) { .muestras-grid { grid-template-columns: 1fr; } }
 @media (max-width: 750px) { .resumen-muestras { grid-template-columns: repeat(2, minmax(0, 1fr)); } .muestra-card__datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .resumen-muestras { grid-template-columns: 1fr 1fr; } .resumen-muestras__filtro { padding: 10px; gap: 5px; } .resumen-muestras__texto small { display: none; } .muestras-grid { padding: 9px; } .muestra-card { padding: 14px; } }
+</style>
+
+<style scoped>
+.muestras-grid.coleccion--lista { display:flex; flex-direction:column; gap:0; }
+.coleccion--lista .muestra-card { border-radius:0; border-width:0 0 1px; padding:16px 20px; display:grid; grid-template-columns:minmax(230px,1.2fr) minmax(180px,1fr) auto; align-items:center; gap:12px 20px; }
+.coleccion--lista .muestra-card__acciones { border:0; padding:0; grid-column:3; grid-row:1 / span 3; }
+.coleccion--lista .muestra-card p { margin:0; }
+@media(max-width:900px) { .coleccion--lista .muestra-card { grid-template-columns:1fr; } .coleccion--lista .muestra-card__acciones { grid-column:auto; grid-row:auto; } }
 </style>

@@ -1,11 +1,6 @@
 import mongoose from 'mongoose';
 
-// NOTIFICACIÓN: cola de correo SIMULADO (RNF-019) con reintentos (RF-111).
-//
-// Cómo funciona la bandeja:
-//   pendiente -> está encolada, "se enviará"
-//   enviada   -> se marcó como enviada (simulado)
-//   fallida   -> falló el intento; se puede REENVIAR hasta 3 veces
+// Notificaciones pendientes y resultados del proveedor de correo.
 const notificacionSchema = new mongoose.Schema(
   {
     muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', default: null },
@@ -27,10 +22,13 @@ const notificacionSchema = new mongoose.Schema(
       enum: { values: ['pendiente', 'enviada', 'fallida'], message: 'Estado no valido' },
       default: 'pendiente'
     },
+    envio_automatico: { type:Boolean, default:false },
+    proximo_intento: { type:Date, default:Date.now },
     intentos: { type: Number, default: 0, min: 0, max: 3 },
     error_ultimo_intento: { type: String, default: null },
     fecha_programada: { type: Date, default: Date.now },
     fecha_envio: { type: Date, default: null },
+    envio_bloqueado_hasta: { type: Date, default: null },
     eliminado: { type: Boolean, default: false },
     eliminado_por: { type: String, default: null },
     fecha_eliminacion: { type: Date, default: null }

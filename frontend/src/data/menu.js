@@ -12,7 +12,7 @@ export const OPCIONES_MENU = [
   { name: 'clientes', titulo: 'Clientes', icono: 'groups', soloStaff: true },
   { name: 'solicitudes', titulo: 'Solicitudes', icono: 'assignment', soloStaff: true },
   { name: 'muestras', titulo: 'Muestras', icono: 'science', soloStaff: true },
-  { name: 'parametros', titulo: 'Parámetros', icono: 'tune', soloStaff: true },
+  { name: 'parametros', titulo: 'Parámetros', icono: 'tune', soloAdmin: true },
   { name: 'cotizaciones', titulo: 'Cotizaciones', icono: 'request_quote', soloStaff: true },
   { name: 'pagos', titulo: 'Pagos', icono: 'payments', soloStaff: true },
   { name: 'resultados', titulo: 'Resultados', icono: 'fact_check', soloStaff: true },

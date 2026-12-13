@@ -1,13 +1,15 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { quasar, transformAssetUrls } from '@quasar/vite-plugin'
 
 // Carpeta raíz del proyecto (donde está este archivo).
 const raizProyecto = fileURLToPath(new URL('.', import.meta.url))
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, raizProyecto, '')
+  return {
   server: {
     host: '0.0.0.0',
     port: 5174, // el mismo puerto que el backend permite en CORS (FRONTEND_URL)
@@ -15,6 +17,9 @@ export default defineConfig({
     // Los enlaces temporales de Cloudflare cambian en cada túnel. El sufijo
     // permite que compañeros abran la vista de desarrollo sin bloquear Vite.
     allowedHosts: ['.trycloudflare.com', 'browsing-fred-accompanied-stage.trycloudflare.com'],
+    proxy: {
+      '/api': { target: env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:4000', changeOrigin: true },
+    },
   },
   plugins: [
     // transformAssetUrls permite que componentes de Quasar (q-img, q-avatar...)
@@ -44,4 +49,5 @@ export default defineConfig({
     include: ['tests/**/*.spec.js'],
     setupFiles: ['tests/setup.js'],
   },
+  }
 })

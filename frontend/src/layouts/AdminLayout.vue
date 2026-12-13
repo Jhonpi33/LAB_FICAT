@@ -11,7 +11,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { get } from '@/services/api.service'
+import { get, put } from '@/services/api.service'
 import { useGeneralStore } from '@/store/General'
 import { OPCIONES_MENU } from '@/data/menu'
 import { useAuthStore } from '@/store/Auth'
@@ -36,10 +36,40 @@ const { notificarInfo } = useNotificar()
  * cambiar de página y cada 30 segundos.
  */
 const pendientes = ref(0)
+const ahora = ref(new Date())
 let timerNotificaciones = null
+let timerReloj = null
 let temporizadorSplash = null
 let animacionMenu = null
 const usarAnime = ref(false)
+let temporizadorCierreMenu = null
+const menuPausadoPorSeleccion = ref(false)
+
+function abrirMenuHover() {
+  if (!menuPausadoPorSeleccion.value && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    clearTimeout(temporizadorCierreMenu)
+    temporizadorCierreMenu = setTimeout(() => { general.menuAbierto = true }, 120)
+  }
+}
+
+function alternarNavMovil() {
+  if (window.matchMedia('(max-width: 720px)').matches) general.menuAbierto = !general.menuAbierto
+}
+
+function programarCierreMenu() {
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    clearTimeout(temporizadorCierreMenu)
+    temporizadorCierreMenu = setTimeout(() => {
+      general.menuAbierto = false
+      menuPausadoPorSeleccion.value = false
+    }, 2000)
+  }
+}
+
+function reactivarMenuHover() {
+  menuPausadoPorSeleccion.value = false
+  abrirMenuHover()
+}
 
 /** Rebote suave de los círculos del mega-menú (anime.js vía CDN, sin npm). */
 async function animarCirculos() {
@@ -153,18 +183,34 @@ const tiempoRelativo = (fecha) => {
   return formatDateTime(fecha)
 }
 
+function configurarAsistente() {
+  asistente.configurar(auth.usuario, {
+    guardarTutorial: async () => {
+      const id = auth.usuario?.id
+      const respuesta = await put('/auth/tutorial')
+      if (auth.usuario?.id === id) auth.usuario.tutorial = respuesta.datos
+    },
+  })
+}
+watch(() => [auth.usuario?.id, auth.rol, auth.usuario?.permiso_editar], () => {
+  if (auth.estaAutenticado) configurarAsistente()
+})
+
 onMounted(() => {
   cargarPendientes()
   timerNotificaciones = setInterval(cargarPendientes, 30000)
+  timerReloj = setInterval(() => { ahora.value = new Date() }, 60000)
 
   esperarSplash().then(() => {
-    if (auth.estaAutenticado) asistente.configurar(auth.rol)
+    if (auth.estaAutenticado) configurarAsistente()
   })
 })
 
 onBeforeUnmount(() => {
   clearInterval(timerNotificaciones)
+  clearInterval(timerReloj)
   clearTimeout(temporizadorSplash)
+  clearTimeout(temporizadorCierreMenu)
   detenerAnimacion()
 })
 
@@ -196,9 +242,23 @@ const menuVisible = computed(() =>
     .filter((o) => (!o.soloAdmin || auth.esAdmin) && (!o.soloStaff || auth.esStaff))
     .map((o) => (o.name === 'notificaciones' ? { ...o, badge: pendientes.value } : o)),
 )
+const gruposMenu = computed(() => {
+  const grupos = [
+    { titulo: 'General', nombres: ['panel'] },
+    { titulo: 'Gestión', nombres: ['clientes', 'solicitudes', 'cotizaciones', 'pagos', 'facturas'] },
+    { titulo: 'Laboratorio', nombres: ['muestras', 'parametros', 'resultados', 'incidencias', 'informes', 'disposiciones'] },
+    { titulo: 'Comunicación', nombres: ['notificaciones', 'seguimiento'] },
+    { titulo: 'Administración', nombres: ['usuarios'] },
+  ]
+  return grupos.map(grupo => ({
+    ...grupo,
+    opciones: grupo.nombres.map(name => menuVisible.value.find(o => o.name === name)).filter(Boolean),
+  })).filter(grupo => grupo.opciones.length)
+})
 
 function irA(opcion) {
   general.menuAbierto = false
+  menuPausadoPorSeleccion.value = true
   if (route.name !== opcion.name) router.push({ name: opcion.name })
 }
 
@@ -228,17 +288,6 @@ const iniciales = computed(() => {
     <!-- ================= CABECERA (blanca, estilo SaaS) ================= -->
     <q-header class="cabecera" data-tour="cabecera">
       <q-toolbar class="q-px-md">
-        <q-btn
-          v-if="auth.estaAutenticado"
-          flat
-          dense
-          round
-          icon="menu"
-          aria-label="Abrir menú"
-          class="boton-menu boton-menu--hamburguesa q-mr-sm"
-          :aria-expanded="general.menuAbierto"
-          @click="general.alternarMenu()"
-        />
 
         <q-toolbar-title class="titulo-cabecera">
           <span class="marca-cabecera">LABFICAT</span>
@@ -365,38 +414,45 @@ const iniciales = computed(() => {
         <q-btn v-else flat dense no-caps icon="login" label="Entrar" class="boton-menu" :to="{ name: 'login' }" />
       </q-toolbar>
 
-      <!-- ================= MEGA-MENÚ (DESPLEGABLE A TODO EL ANCHO) ================= -->
-      <Transition name="megamenu">
-        <nav
-          v-if="general.menuAbierto && auth.estaAutenticado"
-          class="megamenu"
-          :class="{ 'anime-activo': usarAnime }"
-          aria-label="Menú principal"
-          data-tour="menu"
-        >
-          <div class="megamenu__inner">
-            <div class="megamenu__opciones">
-              <button
-                v-for="(opcion, index) in menuVisible"
-                :key="opcion.name"
-                type="button"
-                class="megamenu__enlace"
-                :class="{ 'megamenu__enlace--activo': route.name === opcion.name }"
-                :data-tour="`menu-${opcion.name}`"
-                :style="{ '--i': index }"
-                @click="irA(opcion)"
-              >
-                <span class="circle"><q-icon :name="opcion.icono" size="16px" /></span>
-                <span>{{ opcion.titulo }}</span>
-                <q-icon v-if="opcion.badge" name="circle" size="7px" color="negative" />
-              </button>
-            </div>
-          </div>
-        </nav>
-      </Transition>
     </q-header>
 
-    <q-page-container>
+    <Transition name="nav-rail">
+      <aside
+        v-if="auth.estaAutenticado"
+        class="nav-rail"
+        :class="{ 'nav-rail--expandido': general.menuAbierto }"
+        aria-label="Navegación principal"
+        data-tour="menu"
+        @mouseenter="reactivarMenuHover"
+        @pointerenter="reactivarMenuHover"
+        @mouseleave="programarCierreMenu"
+        @focusin="abrirMenuHover"
+        @focusout="programarCierreMenu"
+        @click="alternarNavMovil"
+      >
+        <button class="nav-rail__marca" type="button" aria-label="Abrir navegación" @click="alternarNavMovil">
+          <img :src="logoSena" alt="" />
+          <span class="nav-rail__marca-texto"><strong>LABFICAT</strong><small>Laboratorio de alimentos</small></span>
+          <q-icon name="keyboard_double_arrow_right" class="nav-rail__expandir" size="18px" />
+        </button>
+        <nav class="nav-rail__grupos">
+          <section v-for="grupo in gruposMenu" :key="grupo.titulo" class="nav-rail__grupo">
+            <div class="nav-rail__grupo-titulo">{{ grupo.titulo }}</div>
+            <button v-for="(opcion, index) in grupo.opciones" :key="opcion.name" type="button"
+              class="nav-rail__enlace" :class="{ 'nav-rail__enlace--activo': route.name === opcion.name }"
+              :aria-label="opcion.titulo" :aria-current="route.name === opcion.name ? 'page' : undefined"
+              :data-tour="`menu-${opcion.name}`" :style="{ '--i': index }" @click="irA(opcion)">
+              <span class="nav-rail__icono"><q-icon :name="opcion.icono" size="20px" /></span>
+              <span class="nav-rail__texto">{{ opcion.titulo }}</span>
+              <q-badge v-if="opcion.badge" color="negative" rounded :label="opcion.badge" class="nav-rail__badge" />
+            </button>
+          </section>
+        </nav>
+        <div class="nav-rail__pie"><q-icon name="science" size="18px" /><span>Laboratorio · SENA</span></div>
+      </aside>
+    </Transition>
+
+    <q-page-container :data-tour="`vista-${route.name}`" :class="{ 'q-page-container--nav': auth.estaAutenticado }">
       <router-view v-slot="{ Component, route: pagina }">
         <Transition name="page" mode="out-in">
           <component :is="Component" :key="pagina.name || pagina.path" />
@@ -411,15 +467,7 @@ const iniciales = computed(() => {
         <span>LABFICAT · Laboratorio de Alimentos y Grasas — SENA</span>
       </div>
       <div class="pie__der">
-        <span class="pie__item">
-          <q-icon name="dns" size="13px" />
-          {{ general.urlApi }}
-        </span>
-        <span class="pie__separador">·</span>
-        <span class="pie__item">
-          <q-icon name="schedule" size="13px" />
-          {{ general.ultimaSincronizacion ? formatDateTime(general.ultimaSincronizacion) : 'sin sincronizar' }}
-        </span>
+        <span class="pie__item pie__reloj"><q-icon name="schedule" size="14px" />{{ ahora.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) }}</span>
       </div>
     </q-footer>
 
@@ -437,11 +485,11 @@ const iniciales = computed(() => {
 // --- Cabecera ------------------------------------------------------------------
 .cabecera {
   position: relative;
-  background: rgba(255, 255, 255, 0.94);
-  color: #14261a;
-  border-bottom: 1px solid #e4e9e4;
-  box-shadow: 0 8px 26px rgba(25, 55, 36, 0.055);
-  backdrop-filter: blur(16px);
+  background: linear-gradient(105deg, #ffffff 0%, #f6faf7 56%, #edf5ef 100%);
+  color: #20352a;
+  border-bottom: 1px solid #dce8df;
+  box-shadow: 0 5px 22px rgba(25, 55, 36, 0.075);
+  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(16px);
 
   &::after {
@@ -449,21 +497,18 @@ const iniciales = computed(() => {
     position: absolute;
     inset: auto 0 -1px;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(46, 125, 50, 0.38), transparent);
+    background: linear-gradient(90deg, #2f8a55 0%, #9bc9a8 38%, #dceadf 100%);
   }
 }
 
-.cabecera :deep(.q-toolbar) {
-  min-height: 68px;
-  padding-inline: clamp(14px, 2vw, 28px);
-}
+.cabecera :deep(.q-toolbar) { min-height: 68px; padding-inline: clamp(14px, 2vw, 28px); }
 
 .marca-cabecera {
   font-weight: 900;
   font-size: 0.92rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #2e7d32;
+  color: #287849;
   transition: letter-spacing 0.25s ease, color 0.25s ease;
 
   &:hover {
@@ -479,7 +524,11 @@ const iniciales = computed(() => {
 .seccion-cabecera {
   font-size: 0.92rem;
   font-weight: 600;
-  color: #4d594f;
+  color: #42594a;
+  padding: 7px 12px;
+  border: 1px solid #dce8df;
+  border-radius: 999px;
+  background: rgba(255,255,255,.78);
 }
 
 .titulo-cabecera {
@@ -489,12 +538,13 @@ const iniciales = computed(() => {
 }
 
 .boton-menu {
-  color: #4d594f;
-  transition: background 0.15s ease, color 0.15s ease;
+  color: #3d654b;
+  transition: background 0.18s ease, color 0.18s ease, transform .18s ease;
 
   &:hover {
-    background: rgba(46, 125, 50, 0.08);
-    color: #2e7d32;
+    background: #e4f1e7;
+    color: #287849;
+    transform: translateY(-1px);
   }
 }
 
@@ -631,156 +681,50 @@ const iniciales = computed(() => {
   color: #8a978d;
 }
 
-// --- Mega-menú desplegable a todo el ancho ---------------------------------------
-.boton-menu--hamburguesa[aria-expanded='true'] {
-  background: rgba(46, 125, 50, 0.12);
-  color: #1b5e20;
+.nav-rail {
+  position: fixed; z-index: 2100; inset: 68px auto 54px 0; width: 76px;
+  display: flex; flex-direction: column; overflow: hidden;
+  color: #e7f1e9; background: linear-gradient(180deg, #173b2d 0%, #1e513b 48%, #173f31 100%);
+  border-radius: 0 0 18px 0;
+  box-shadow: 8px 0 28px rgba(16, 42, 28, .12);
+  transition: width .32s cubic-bezier(.2,.8,.2,1), box-shadow .32s ease;
+  &:hover, &:focus-within, &--expandido { width: 252px; box-shadow: 12px 0 36px rgba(16,42,28,.2); }
+  &__marca { height:76px;width:100%;display:flex;align-items:center;gap:12px;padding:0 17px;border:0;border-bottom:1px solid rgba(255,255,255,.14);background:linear-gradient(145deg,rgba(255,255,255,.09),transparent);text-align:left;white-space:nowrap;color:white;cursor:pointer; }
+  &__marca img { width:40px;height:40px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.15); }
+  &__marca-texto { display:flex;flex-direction:column;gap:3px;min-width:0;opacity:0;transform:translateX(-5px);transition:opacity .18s ease,transform .22s ease; }
+  &__marca-texto strong { font-size:13px;letter-spacing:.11em; }
+  &__marca-texto small { color:#9cafA5;font-size:10px;letter-spacing:0; }
+  &:hover &__marca-texto, &:focus-within &__marca-texto, &--expandido &__marca-texto { opacity:1;transform:translateX(0);transition-delay:.08s; }
+  &__expandir { margin-left:auto;opacity:0;color:#9cafA5;transition:opacity .16s ease,transform .25s ease; }
+  &:hover &__expandir, &:focus-within &__expandir, &--expandido &__expandir { opacity:1;transform:rotate(180deg); }
+  &__grupos { flex:1; overflow:auto; padding:6px 12px 16px; scrollbar-width:thin; }
+  &__grupo { padding:7px 0 8px; border-top:1px solid rgba(255,255,255,.13); }
+  &__grupo:first-child { border-top:0; }
+  &__grupo-titulo { height:24px;padding:3px 10px;color:#b4d0bd;font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .15s ease; }
+  &:hover &__grupo-titulo, &:focus-within &__grupo-titulo, &--expandido &__grupo-titulo { opacity:1; transition-delay:.12s; }
+  &__enlace { width:100%; height:44px; display:flex; align-items:center; gap:13px; position:relative; margin:3px 0; padding:0 11px; border:0; border-radius:12px; color:#d2e2d7; background:transparent; text-align:left; cursor:pointer; transition:background .2s ease,color .2s ease,transform .2s ease; }
+  &__enlace:hover { color:#fff; background:rgba(255,255,255,.14); transform:translateX(2px); }
+  &__enlace--activo { color:#fff; background:linear-gradient(135deg,#37a96b,#238451); box-shadow:0 5px 16px rgba(35,132,81,.3); }
+  &__icono { width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:10px; }
+  &__enlace--activo &__icono { background:rgba(255,255,255,.17); }
+  &__texto { white-space:nowrap;opacity:0;transform:translateX(-5px);transition:opacity .16s ease,transform .22s ease; }
+  &:hover &__texto, &:focus-within &__texto, &--expandido &__texto { opacity:1;transform:translateX(0);transition-delay:.1s; }
+  &__badge { margin-left:auto; }
+  &__pie { min-height:54px;display:flex;align-items:center;gap:12px;padding:0 20px;border-top:1px solid rgba(255,255,255,.1);color:#9cafA5;white-space:nowrap; }
+  &__pie span { opacity:0;transition:opacity .15s ease; }
+  &:hover &__pie span, &:focus-within &__pie span, &--expandido &__pie span { opacity:1;transition-delay:.12s; }
 }
-
-.megamenu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 3000;
-  background: rgba(255, 255, 255, 0.98);
-  border-bottom: 1px solid #dce8dd;
-  box-shadow: 0 26px 60px rgba(16, 42, 18, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-
-  // Dos zonas: el plano de opciones (llena el ancho) y la tarjeta a la derecha.
-  &__inner {
-    display: flex;
-    align-items: stretch;
-    gap: clamp(10px, 1.4vw, 18px);
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: clamp(10px, 1.4vw, 16px) clamp(12px, 2vw, 26px);
-  }
-
-  // Cada fila se reparte el sobrante: ninguna fila queda con hueco al final.
-  &__opciones {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    flex: 1 1 auto;
-    gap: 4px 6px;
-    min-width: 0;
-  }
-
-  &__enlace {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    flex: 1 1 190px;
-    min-height: 40px;
-    padding: 5px 9px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: #4d594f;
-    font-family: inherit;
-    font-size: 13.5px;
-    font-weight: 650;
-    text-align: left;
-    cursor: pointer;
-    transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-
-    .circle {
-      display: grid;
-      flex: none;
-      place-items: center;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      background: #eaf5eb;
-      color: #2e7d32;
-      transition: transform 0.18s ease;
-    }
-
-    &:hover,
-    &:focus-visible {
-      background: #f0f7f0;
-      color: #1b5e20;
-      outline: none;
-
-      .circle {
-        transform: scale(1.08);
-      }
-    }
-
-    &--activo {
-      background: #e8f5e9;
-      color: #17632e;
-      box-shadow: inset 3px 0 0 #2e7d32;
-
-      .circle {
-        background: #cfe7d2;
-        color: #17632e;
-      }
-    }
-  }
-
+.q-page-container--nav { padding-left:0 !important; }
+.nav-rail-enter-active,.nav-rail-leave-active { transition:opacity .2s ease,transform .3s ease; }
+.nav-rail-enter-from,.nav-rail-leave-to { opacity:0;transform:translateX(-14px); }
+@media (max-width: 720px) {
+  .nav-rail { inset:68px 0 54px auto; width:min(300px,86vw); transform:translateX(100%); border-radius:0; transition:transform .28s ease; }
+  .nav-rail--expandido { transform:translateX(0); }
+  .nav-rail__grupo-titulo,.nav-rail__texto,.nav-rail__pie span,.nav-rail__marca-texto { opacity:1;transform:none; }
+  .nav-rail__expandir { opacity:1;transform:rotate(180deg); }
+  .q-page-container--nav { padding-left:0 !important; }
 }
-
-// --- Cortina: el menú baja desde la cabecera cubriendo todo el ancho -------------
-.megamenu-enter-active {
-  transition: clip-path 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-
-  .megamenu__inner {
-    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-}
-
-.megamenu-leave-active {
-  transition: clip-path 0.28s cubic-bezier(0.55, 0, 0.65, 0.2), opacity 0.2s ease;
-}
-
-.megamenu-enter-from {
-  opacity: 0.9;
-  clip-path: inset(0 0 100% 0);
-
-  .megamenu__inner {
-    transform: translateY(-8px);
-  }
-}
-
-.megamenu-leave-to {
-  opacity: 0;
-  clip-path: inset(0 0 100% 0);
-}
-
-// Respaldo si anime.js no está disponible: rebote suave y escalonado.
-.megamenu:not(.anime-activo) .circle {
-  animation: menu-circulo 0.6s ease-out both;
-  animation-delay: calc(var(--i) * 60ms);
-}
-
-@keyframes menu-circulo {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-12px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .megamenu-enter-active,
-  .megamenu-leave-active,
-  .megamenu-enter-active .megamenu__inner {
-    transition: opacity 0.15s ease;
-  }
-
-  .megamenu-enter-from {
-    clip-path: none;
-
-    .megamenu__inner {
-      transform: none;
-    }
-  }
-}
+@media (prefers-reduced-motion: reduce) { .nav-rail,.nav-rail *,.q-page-container--nav { transition:none !important; } }
 
 // --- Pie de página ------------------------------------------------------------------
 .pie {
@@ -855,17 +799,6 @@ const iniciales = computed(() => {
   }
 }
 
-@media (max-width: 720px) {
-  .megamenu__inner {
-    flex-direction: column;
-    max-height: calc(100vh - 80px);
-    overflow-y: auto;
-  }
-
-  .megamenu__opciones {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
 
 @media (max-width: 600px) {
 
@@ -920,10 +853,6 @@ const iniciales = computed(() => {
   .menu-notificaciones__item :deep(.q-badge) {
     font-size: 9.5px;
     padding: 3px 5px;
-  }
-
-  .megamenu__opciones {
-    grid-template-columns: 1fr;
   }
 
   .cabecera :deep(.q-toolbar) {

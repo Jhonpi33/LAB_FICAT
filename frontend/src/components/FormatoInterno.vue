@@ -58,6 +58,9 @@ function descargar() { return descargarPdf(ruta() + '/pdf', props.tipo + '-' + p
       <q-linear-progress v-if="ocupado" indeterminate/>
       <q-banner v-if="error" class="bg-red-1 text-negative">{{ error }}</q-banner>
       <template v-if="datos">
+        <q-banner v-if="tipo !== 'oferta'" class="bg-green-1 text-green-10">
+          Revisa los datos precargados y completa los campos del laboratorio. Guardar este formato no cambia la etapa de la muestra. El PDF conserva la última versión guardada.
+        </q-banner>
         <q-card-section class="row q-col-gutter-md">
           <div v-for="[,etiqueta,celda] in datos.campos" :key="celda" class="col-12 col-sm-6">
             <q-input outlined dense :label="etiqueta" :readonly="!auth.puedeEditar" :disable="ocupado || !!datos.firmada" maxlength="180" v-model="datos.valores[celda]" @update:model-value="datos.guardado=false; limpiar()"/>

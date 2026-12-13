@@ -28,8 +28,8 @@ export const get = async (url) => {
 }
 
 /** CREAR un registro. Devuelve { ok, mensaje, datos }. */
-export const post = async (url, datos) => {
-  const { data } = await api.post(url, datos)
+export const post = async (url, datos, opciones = {}) => {
+  const { data } = await api.post(url, datos, opciones)
   return data
 }
 

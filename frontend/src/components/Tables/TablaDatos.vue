@@ -5,8 +5,11 @@
  * mensaje cuando no hay datos.
  */
 import { computed, ref, useSlots } from 'vue'
+import { useRoute } from 'vue-router'
+import SelectorVista from '@/components/SelectorVista.vue'
+import { useVistaRegistros } from '@/composables/useVistaRegistros'
 
-defineProps({
+const props = defineProps({
   filas: { type: Array, required: true },
   columnas: { type: Array, required: true },
   cargando: { type: Boolean, default: false },
@@ -15,8 +18,15 @@ defineProps({
 })
 
 const busqueda = ref('')
+const route = useRoute()
+const vista = useVistaRegistros(String(route.name || 'registros'))
+const paginacion = ref({ page: 1, rowsPerPage: 10, sortBy: null, descending: false })
+const ordenables = computed(() => props.columnas.filter(c => c.sortable).map(c => ({ label: c.label, value: c.name })))
+function celdaTarjeta(datos, col) {
+  return { ...datos, col, value: col.value, colsMap: Object.fromEntries(datos.cols.map(c => [c.name, c])) }
+}
 
-const slotsPropios = ['default', 'top', 'no-data', 'acciones-tabla']
+const slotsPropios = ['default', 'top', 'no-data', 'acciones-tabla', 'item']
 const slots = useSlots()
 const slotsReenviados = computed(() =>
   Object.keys(slots).filter((nombre) => !slotsPropios.includes(nombre)),
@@ -26,6 +36,8 @@ const slotsReenviados = computed(() =>
 <template>
   <q-table
     v-aparecer="45"
+    v-model:pagination="paginacion"
+    :grid="vista === 'tarjetas'"
     :rows="filas"
     :columns="columnas"
     :row-key="filaClave"
@@ -50,6 +62,9 @@ const slotsReenviados = computed(() =>
           </q-input>
         </div>
 
+        <SelectorVista v-model="vista" />
+        <q-select v-if="vista === 'tarjetas' && ordenables.length" v-model="paginacion.sortBy" :options="ordenables" emit-value map-options clearable dense outlined label="Ordenar por" style="min-width: 150px" />
+        <q-btn v-if="vista === 'tarjetas' && paginacion.sortBy" flat round :icon="paginacion.descending ? 'south' : 'north'" aria-label="Invertir orden" @click="paginacion.descending = !paginacion.descending" />
         <div v-if="$slots['acciones-tabla']" class="tabla-acciones">
           <slot name="acciones-tabla" />
         </div>
@@ -60,10 +75,27 @@ const slotsReenviados = computed(() =>
       <slot :name="nombre" v-bind="datosDelSlot || {}" />
     </template>
 
-    <template #no-data>
+    <template #item="datos">
+      <div class="col-12 col-sm-6 col-xl-4 q-pa-sm">
+        <article class="registro-tarjeta">
+          <table class="registro-tarjeta__datos">
+            <caption>{{ datos.cols.find(c => c.name !== 'acciones')?.value || 'Registro' }}</caption>
+            <tbody>
+              <tr v-for="col in datos.cols" :key="col.name" :class="{ 'registro-tarjeta__acciones': col.name === 'acciones' }">
+                <th scope="row">{{ col.label }}</th>
+                <slot :name="`body-cell-${col.name}`" v-bind="celdaTarjeta(datos, col)">
+                  <td>{{ col.value ?? '—' }}</td>
+                </slot>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </div>
+    </template>
+    <template #no-data="estado">
       <div class="full-width column flex-center q-py-xl">
         <q-icon name="inbox" size="56px" color="grey-4" class="q-mb-sm" />
-        <span class="empty-title">{{ mensajeVacio }}</span>
+        <span class="empty-title">{{ estado.filter ? 'Ningún registro coincide con la búsqueda' : mensajeVacio }}</span>
       </div>
     </template>
   </q-table>
@@ -102,4 +134,16 @@ const slotsReenviados = computed(() =>
 .tabla-datos :deep(tbody td) {
   text-align: center;
 }
+</style>
+
+<style scoped>
+.registro-tarjeta { height:100%; padding:18px; border:1px solid #dce7df; border-radius:16px; background:white; }
+.registro-tarjeta__datos { width:100%; border-collapse:collapse; table-layout:fixed; }
+.registro-tarjeta caption { text-align:left; font-size:16px; font-weight:700; color:#183e28; padding-bottom:12px; overflow-wrap:anywhere; }
+.registro-tarjeta th { width:35%; text-align:left; font-size:11px; font-weight:500; color:#617468; padding:8px 8px 8px 0; vertical-align:top; }
+.registro-tarjeta :deep(td) { height:auto !important; text-align:left !important; padding:8px 0; white-space:normal; overflow-wrap:anywhere; font-size:13px; border:0; }
+.registro-tarjeta__acciones { border-top:1px solid #e5ede7; }
+.registro-tarjeta__acciones th { width:20%; }
+.tabla-datos.q-table--grid { max-height:none; }
+.tabla-datos :deep(.q-table__grid-content) { padding:8px; background:#f7faf8; }
 </style>

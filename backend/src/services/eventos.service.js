@@ -17,8 +17,8 @@ export async function registrarEvento({
   estado_nuevo = null,
   usuario_id = null,
   ubicacion = ''
-}) {
-  return EventoTrazabilidad.create({
+}, session) {
+  const [evento] = await EventoTrazabilidad.create([{
     muestra_id,
     tipo_evento,
     descripcion,
@@ -28,5 +28,6 @@ export async function registrarEvento({
     usuario_id,
     ubicacion,
     fecha: new Date()
-  });
+  }], session ? { session } : {});
+  return evento;
 }

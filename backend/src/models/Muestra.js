@@ -71,6 +71,8 @@ const muestraSchema = new mongoose.Schema(
     fecha_inicio: { type: Date, default: null },
     fecha_estimada_entrega: { type: Date, default: null },
     fecha_cierre: { type: Date, default: null },
+    fecha_inicio_conservacion: { type: Date, default: null },
+    aviso_disposicion_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Notificacion', default: null },
     fecha_limite_conservacion: { type: Date, default: null },
     pendiente_disposicion: { type: Boolean, default: false },
     ultimo_evento_tipo: { type: String, default: null },

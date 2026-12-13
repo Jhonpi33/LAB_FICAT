@@ -3,7 +3,7 @@ import { validarFirma } from './oferta-pdf.js';
 import Firma, { FirmaMuestra } from '../models/FirmaSolicitud.js';
 import Solicitud from '../models/Solicitud.js';
 import Muestra from '../models/Muestra.js';
-import { nuevoToken, huella, enlace, enviarCorreo, comprobarCorreo } from './correo.service.js';
+import { nuevoToken, huella, enlace, enviarCorreo, correoConAccion, comprobarCorreo } from './correo.service.js';
 import { generarRecepcion, incorporarFirma, validarRecepcion } from './recepcion-pdf.js';
 import { httpError } from '../utils/responses.js';
 
@@ -116,7 +116,7 @@ export async function solicitarFirma(id, tipo = 'solicitud') {
     }
     await enviarCorreo(firma.correo, 'LABFICAT · Valida la recepción de muestras',
       'Revisa el PDF adjunto y confirma la recepción con tu firma durante las próximas 24 horas: ' + enlace('firmar', token),
-      adjunto(firma, firma.borrador));
+      adjunto(firma, firma.borrador), correoConAccion({ titulo: 'Confirma la recepción de muestras', mensaje: 'Revisa el PDF adjunto y confirma con tu firma la recepción. El laboratorio verá la confirmación en el programa.', url: enlace('firmar', token), boton: 'Revisar y firmar recepción' }));
     await modelo.updateOne({ _id: firma._id, token: hash }, { enviada: new Date() });
     return 'Se envió el enlace para revisar y firmar el PDF al correo del cliente.';
   } catch (error) {

@@ -1,3 +1,5 @@
+import { enviarCorreo } from './correo.service.js';
+import { generarFacturaPdf } from './factura-pdf.js';
 import mongoose from 'mongoose';
 import Factura from '../models/Factura.js';
 import Pago from '../models/Pago.js';
@@ -51,18 +53,19 @@ async function listar({ q, estado }) {
 async function generar(pagoId, usuario) {
   validarId(pagoId);
 
-  const pago = await Pago.findOne({ _id: pagoId, eliminado: false });
+  const id=await mongoose.connection.transaction(async session => {
+  const pago = await Pago.findOneAndUpdate({ _id: pagoId, eliminado: false },{$inc:{__v:1}},{session,new:true});
   if (!pago) throw httpError(404, 'Pago no encontrado');
 
   if (pago.estado !== 'confirmado') {
     throw httpError(400, 'El pago debe estar confirmado para generar la factura');
   }
 
-  const existente = await Factura.findOne({ pago_id: pago._id, eliminado: false });
+  const existente = await Factura.findOne({ pago_id: pago._id, eliminado: false }).session(session);
   if (existente) throw httpError(409, 'Ya existe una factura para este pago');
 
-  const solicitud = await Solicitud.findOne({ _id: pago.solicitud_id, eliminado: false });
-  const cliente = solicitud ? await Cliente.findOne({ _id: solicitud.cliente_id, eliminado: false }) : null;
+  const solicitud = await Solicitud.findOne({ _id: pago.solicitud_id, eliminado: false }).session(session);
+  const cliente = solicitud ? await Cliente.findOne({ _id: solicitud.cliente_id, eliminado: false }).session(session) : null;
 
   const numero = await generarNumeroFactura();
 
@@ -73,7 +76,7 @@ async function generar(pagoId, usuario) {
     cliente_nombre: cliente?.nombre || 'Cliente'
   });
 
-  const factura = await Factura.create({
+  const [factura] = await Factura.create([{
     solicitud_id: pago.solicitud_id,
     pago_id: pago._id,
     numero,
@@ -83,30 +86,42 @@ async function generar(pagoId, usuario) {
     generado_por: usuario?.nombre || null,
     fecha_generacion: new Date(),
     historial: [{ estado: 'generada', usuario: usuario?.nombre || null, fecha: new Date() }]
+  }],{session});
+  return factura._id;
   });
 
-  return conRelaciones(factura);
+  return conRelaciones(await Factura.findById(id));
 }
 
 /** Cambia el estado y deja el cambio en el historial (RF-104/106). */
+export async function descargar(id) {
+  validarId(id);
+  const factura=await Factura.findOne({_id:id,eliminado:false});
+  if(!factura)throw httpError(404,'Factura no encontrada');
+  return generarFacturaPdf(await conRelaciones(factura));
+}
+
 async function cambiarEstado(id, { estado, motivo }, usuario) {
   validarId(id);
-
-  const factura = await Factura.findOne({ _id: id, eliminado: false });
-  if (!factura) throw httpError(404, 'Factura no encontrada');
-
-  if (!['enviada', 'anulada', 'error'].includes(estado)) throw httpError(400, 'Estado no válido');
-
-  factura.estado = estado;
-  factura.historial.push({
-    estado,
-    usuario: usuario?.nombre || null,
-    fecha: new Date(),
-    motivo: motivo || ''
-  });
-
-  await factura.save();
-  return conRelaciones(factura);
+  if(!['enviada','anulada','error'].includes(estado)) throw httpError(400,'Estado no válido');
+  const bloqueo=new Date(Date.now()+60000);
+  const factura=await Factura.findOneAndUpdate({_id:id,eliminado:false,estado:'generada',
+    $or:[{envio_bloqueado_hasta:null},{envio_bloqueado_hasta:{$lte:new Date()}}]},{$set:{envio_bloqueado_hasta:bloqueo}},{new:true});
+  if(!factura)throw httpError(409,'La factura cambió de estado o tiene un envío en curso.');
+  try {
+    if(estado==='enviada') {
+      const completa=await conRelaciones(factura);
+      const correo=completa.solicitud_id?.cliente_id?.email;
+      if(!correo)throw httpError(409,'Completa el correo del cliente antes de enviar el documento.');
+      const pdf=await generarFacturaPdf(completa);
+      await enviarCorreo(correo,'LABFICAT · Documento académico '+factura.numero,
+        'Adjuntamos el documento de facturación de prueba de tu servicio. Es un documento académico sin validez fiscal y no fue enviado a la DIAN.',
+        [{filename:factura.numero+'.pdf',content:pdf.toString('base64')}]);
+    }
+    const actual=await Factura.findOneAndUpdate({_id:id,envio_bloqueado_hasta:bloqueo,estado:'generada'},{$set:{estado,
+      ...(estado==='enviada' ? {fecha_envio:new Date()} : {})},$push:{historial:{estado,usuario:usuario?.nombre || null,fecha:new Date(),motivo:motivo || ''}}},{new:true});
+    return conRelaciones(actual);
+  } finally {await Factura.updateOne({_id:id,envio_bloqueado_hasta:bloqueo},{$set:{envio_bloqueado_hasta:null}});}
 }
 
 export { listar, generar, cambiarEstado };

@@ -1,7 +1,7 @@
 <script setup>
 /**
  * /components/Asistente/BurbujaMensaje.vue
- * Burbuja del chat. El mensaje del bot lleva el logo del SENA; el del
+ * Burbuja del chat. El mensaje del bot lleva a Micro; el del
  * usuario se alinea a la derecha con el verde de la app.
  */
 import AvatarAsistente from './AvatarAsistente.vue'
@@ -36,6 +36,10 @@ const emit = defineEmits(['accion', 'sugerir'])
         />
       </div>
 
+      <div v-if="mensaje.guia" class="burbuja__accion">
+        <q-btn outline dense no-caps color="primary" icon="assistant_navigation"
+          :label="mensaje.guia.etiqueta" @click="emit('accion', { ...mensaje.guia, tipo: 'guia' })" />
+      </div>
       <div v-if="mensaje.sugerencias?.length" class="burbuja__sugerencias">
         <button
           v-for="(texto, i) in mensaje.sugerencias"

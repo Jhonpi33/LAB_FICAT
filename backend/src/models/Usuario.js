@@ -5,6 +5,7 @@ import { ROLES } from '../config/constants.js';
 const usuarioSchema = new mongoose.Schema(
   {
     verificadoEn: Date,
+    tutorial: { version: Number, rol: String, completadoEn: Date },
     aprendiz: { type: String, enum: ['pendiente', 'validado', 'externo', 'rechazado'] },
     ficha: String,
     nombre: {

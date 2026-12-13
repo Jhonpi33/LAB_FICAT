@@ -1,3 +1,4 @@
+import { prepararAdjuntos } from './adjuntos-incidencia.service.js';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import Muestra from '../models/Muestra.js';
@@ -65,10 +66,10 @@ async function consultarMuestra(codigo) {
       muestra_id: muestra._id,
       eliminado: false,
       visible_cliente: true,
-      estado: { $in: ['abierta', 'esperando_cliente'] }
+      estado: { $in: ['abierta', 'esperando_cliente', 'en_revision', 'aprobada', 'cerrada'] }
     }).sort({ fecha_creacion: -1 }),
     Incidencia.findOne({ muestra_id: muestra._id, eliminado: false, tipo: 'demora', estado: { $ne: 'cerrada' } }),
-    Informe.findOne({ muestra_id: muestra._id, eliminado: false, estado: { $in: ['disponible', 'enviado'] } }),
+    Informe.findOne({ muestra_id: muestra._id, eliminado: false, estado: { $in: ['disponible', 'enviado'] } }).sort({version:-1}),
     Factura.findOne({ solicitud_id: muestra.solicitud_id, eliminado: false, estado: { $in: ['generada', 'enviada'] } })
   ]);
   const accesoInforme = informe && esCodigoPrivado(codigo)
@@ -90,9 +91,10 @@ async function consultarMuestra(codigo) {
       id: i._id,
       type: TIPO_INCIDENCIA[i.tipo] || i.tipo,
       text: i.descripcion,
-      status: 'Abierta'
+      status: ({abierta:'Abierta',esperando_cliente:'Esperando tu respuesta',en_revision:'En revisión',aprobada:'Aprobada',cerrada:'Cerrada'})[i.estado],
+      requiereRespuesta: i.estado === 'esperando_cliente'
     })),
-    resultStatus: muestra.estado === 'resultados_validados' ? 'Validado' : 'Pendiente',
+    resultStatus: informe || muestra.estado === 'resultados_validados' ? 'Validado' : 'Pendiente',
     informeDisponible: Boolean(informe),
     informeDescargable: Boolean(accesoInforme),
     invoiceStatus: factura ? 'Generada' : 'Pendiente'
@@ -114,21 +116,18 @@ async function descargarInforme(codigo) {
 }
 
 /** Respuesta del cliente a una incidencia (RF-069/070). */
-async function responderIncidencia(id, mensaje) {
-  if (!mongoose.Types.ObjectId.isValid(id)) throw httpError(404, 'Incidencia no encontrada');
-
-  const incidencia = await Incidencia.findOne({ _id: id, eliminado: false, visible_cliente: true });
-  if (!incidencia) throw httpError(404, 'Incidencia no encontrada');
-
-  if (incidencia.estado !== 'esperando_cliente') {
-    throw httpError(400, 'Esta solicitud de información ya fue respondida');
-  }
-
-  incidencia.respuestas.push({ tipo_usuario: 'cliente', mensaje: String(mensaje).trim(), fecha: new Date() });
-  incidencia.estado = 'en_revision';
-  await incidencia.save();
-
-  return { ok: true };
+async function responderIncidencia(id, mensaje, codigo, archivos) {
+  if (!mongoose.isObjectIdOrHexString(id)) throw httpError(404, 'Incidencia no encontrada');
+  if (!esCodigoPrivado(String(codigo))) throw httpError(403,'Abre el enlace privado de seguimiento que recibiste por correo.');
+  const muestra=await buscarMuestra(codigo);
+  const texto=typeof mensaje === 'string' ? mensaje.trim() : '';
+  if (!texto || texto.length>1000) throw httpError(400,'Escribe una respuesta de hasta 1000 caracteres.');
+  const adjuntos=await prepararAdjuntos(archivos);
+  const incidencia=await Incidencia.findOneAndUpdate({_id:id,muestra_id:muestra._id,eliminado:false,
+    visible_cliente:true,estado:'esperando_cliente'},{$push:{respuestas:{tipo_usuario:'cliente',mensaje:texto,adjuntos,fecha:new Date()}},
+      $set:{estado:'en_revision'}},{new:true});
+  if (!incidencia) throw httpError(409,'La incidencia no pertenece a este seguimiento o ya recibió una respuesta.');
+  return {ok:true};
 }
 
 /** Registra la encuesta de satisfacción (RF-098). */

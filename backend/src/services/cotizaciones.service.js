@@ -111,15 +111,15 @@ async function cambiarEstado(id, estado) {
 
   if (await Oferta.exists({ cotizacion: id }))
     throw httpError(409, 'Usa la oferta vinculada para registrar el envío y la aceptación firmada.');
-  cotizacion.estado = estado;
-  if (estado === 'enviada') cotizacion.enviada_por_correo = true;
-
-  await cotizacion.save();
-
-  if (['aceptada', 'rechazada'].includes(estado)) {
-    await Solicitud.updateOne({ _id: cotizacion.solicitud_id, estado: { $ne: 'pagada' }, eliminado: false },
-      { $set: { estado } });
-  }
+  if (estado !== 'rechazada' || !['borrador','enviada','envio_fallido'].includes(cotizacion.estado))
+    throw httpError(409,'El envío se registra al enviar el correo y la aceptación requiere la firma de la oferta.');
+  await mongoose.connection.transaction(async session => {
+    const actual=await Cotizacion.findOneAndUpdate({_id:id,estado:cotizacion.estado},{$set:{estado:'rechazada'}},{session,new:true});
+    if(!actual)throw httpError(409,'La cotización cambió. Actualiza la vista.');
+    const solicitud=await Solicitud.findOneAndUpdate({_id:cotizacion.solicitud_id,eliminado:false,estado:'cotizada'},{$set:{estado:'rechazada'}},{session,new:true});
+    if(!solicitud)throw httpError(409,'La solicitud ya avanzó y no admite este rechazo.');
+  });
+  cotizacion.estado='rechazada';
 
   return conRelaciones(cotizacion);
 }

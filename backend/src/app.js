@@ -1,4 +1,5 @@
 import express from 'express';
+import microRoutes from './routes/micro.routes.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import config from './config/env.js';
@@ -33,6 +34,7 @@ app.use(cors({ origin: originsPermitidos, credentials: true }));
 app.use('/api/firmas', express.json({ limit: '1500kb' }));
 app.use('/api/ofertas', express.json({ limit: '1500kb' }));
 app.use('/api/formatos/oferta', express.json({ limit: '3mb' }));
+app.use('/api/publico/incidencias', express.json({ limit: '3mb' }));
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
@@ -47,6 +49,7 @@ app.get('/api/health', (req, res) => {
 
 // Permite que Render compruebe la API mientras Atlas se recupera, pero evita
 // que las rutas de negocio fallen con errores de Mongoose poco claros.
+app.use('/api/micro', microRoutes);
 app.use('/api', requireDatabase);
 
 app.use('/api/formatos', formatosRoutes);

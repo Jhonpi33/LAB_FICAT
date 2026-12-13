@@ -42,6 +42,7 @@ const error = ref(null)
 // Muestras que aún no tienen disposición registrada.
 const opcionesMuestra = computed(() =>
   muestras.value
+    .filter((m) => ['resultados_validados','cerrada','en_almacen'].includes(m.estado))
     .filter((m) => !disposiciones.value.some((d) => d.muestra_id?._id === m._id))
     .map((m) => ({ label: `${m.codigo} · ${m.nombre_muestra}`, value: m._id })),
 )
@@ -173,7 +174,7 @@ const guardar = async () => {
             type="textarea" outlined hide-bottom-space label="Observación" rows="2"
           />
 
-          <q-toggle v-model="formulario.notificacion_cliente" label="Notificar al cliente (correo simulado)" color="primary" left-label class="self-start" />
+          <q-toggle v-model="formulario.notificacion_cliente" label="Enviar confirmación de salida al cliente" color="primary" left-label class="self-start" />
         </q-card-section>
 
         <q-card-actions align="right" class="q-px-md q-pb-md">

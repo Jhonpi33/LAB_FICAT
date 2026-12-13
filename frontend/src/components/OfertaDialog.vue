@@ -1,12 +1,16 @@
 <script setup>
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
+import GuiaFormulario from '@/components/Asistente/GuiaFormulario.vue'
+import { useAsistenteStore } from '@/store/Asistente'
+const asistente = useAsistenteStore()
 import PoliticasSena from './PoliticasSena.vue'
 import FirmaManuscrita from '@/components/FirmaManuscrita.vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { get, post } from '@/services/api.service'
 import { obtenerPdf } from '@/services/pdf.service'
 import { useNotificar } from '@/composables/useNotificar'
+import { useRefrescoVisible } from '@/composables/useRefrescoVisible'
 
 const abierto = defineModel({ type: Boolean })
 const props = defineProps({ solicitud: String, origen: Object })
@@ -34,6 +38,21 @@ const pdf = ref('')
 let clave = ''
 let busquedaTimer
 let busquedaVersion = 0
+useRefrescoVisible(async vigente => {
+  if (!abierto.value || ocupado.value || !id.value || !documento.value) return
+  const solicitudActual = id.value
+  const anterior = documento.value
+  const actual = await get('/ofertas/' + solicitudActual)
+  if (!vigente() || !abierto.value || id.value !== solicitudActual) return
+  documento.value = actual
+  if (actual.firmada !== anterior.firmada || actual.rechazada !== anterior.rechazada) {
+    const url = await obtenerPdf('/ofertas/' + solicitudActual + '/pdf')
+    if (!vigente() || !abierto.value || id.value !== solicitudActual) return URL.revokeObjectURL(url)
+    limpiarPdf()
+    pdf.value = url
+    emit('guardado')
+  }
+})
 const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const conValor = valor => String(valor ?? '').trim().length > 0
 const vigenciaValida = valor => valor >= fechaMinima.value || 'Elige hoy o una fecha posterior'
@@ -160,6 +179,7 @@ function guardar() {
     const r = await post('/ofertas', { clave, solicitud_id: props.origen?._id, cliente_id: clienteId.value, cliente: cliente.value, descripcion: descripcion.value,
       formulario: datos.value, ensayos: ensayos.value, firmaResponsable: firma.value })
     id.value = r.datos.solicitud
+    if (asistente.guiaActiva?.id === 'cotizaciones') asistente.pasoGuia = 4
     emit('guardado')
     await cargarDocumento()
     notificarOk('Solicitud guardada. El correo al cliente quedó programado.')
@@ -184,6 +204,7 @@ const obligatorio = v => !!String(v ?? '').trim() || 'Campo obligatorio'
         <div><div class="text-caption">CAT–ST–OC–F–002 · Oferta de servicios</div><h2 class="text-h6 q-my-none">{{ documento ? documento.numero : 'Solicitud y cotización' }}</h2></div>
         <q-space /><q-btn flat round icon="close" v-close-popup :disable="ocupado" aria-label="Cerrar" />
       </q-card-section>
+      <GuiaFormulario />
       <q-linear-progress v-if="ocupado" indeterminate />
       <q-banner v-if="error" class="bg-red-1 text-red-10 q-ma-md" role="alert">{{ error }}</q-banner>
       <q-form v-if="auth.puedeEditar && !id" class="q-pa-lg" @submit="guardar" @validation-error="avisarValidacion">

@@ -227,7 +227,7 @@ const guardar = async () => {
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <AccionesRegistro compacto :principal="{ id: 'editar', icono: 'edit', label: 'Editar' }" @accion="abrirEdicion(celda.row)" />
+            <AccionesRegistro v-if="auth.puedeEditar" compacto :principal="{ id: 'editar', icono: 'edit', label: 'Editar' }" @accion="abrirEdicion(celda.row)" />
           </q-td>
         </template>
       </TablaDatos>

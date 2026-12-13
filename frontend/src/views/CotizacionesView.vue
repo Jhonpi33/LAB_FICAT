@@ -1,6 +1,9 @@
 <script setup>
 import { useAuthStore } from '@/store/Auth'
 const auth = useAuthStore()
+import GuiaFormulario from '@/components/Asistente/GuiaFormulario.vue'
+import { useAsistenteStore } from '@/store/Asistente'
+const asistente = useAsistenteStore()
 import OfertaDialog from '@/components/OfertaDialog.vue'
 import FormatoInterno from '@/components/FormatoInterno.vue'
 import AccionesRegistro from '@/components/AccionesRegistro.vue'
@@ -9,8 +12,9 @@ import AccionesRegistro from '@/components/AccionesRegistro.vue'
  * Cotizaciones: se generan desde una solicitud con ítems de parámetros
  * (cantidad × precio). Estados: borrador → enviada → aceptada / rechazada.
  */
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useRefrescoVisible } from '@/composables/useRefrescoVisible'
 
 import EncabezadoPagina from '@/components/Encabezados/EncabezadoPagina.vue'
 import TablaDatos from '@/components/Tables/TablaDatos.vue'
@@ -23,6 +27,7 @@ import { seleccionRequerida } from '@/utils/reglas'
 
 const general = useGeneralStore()
 const route = useRoute()
+const router = useRouter()
 const { notificarOk, notificarError } = useNotificar()
 
 const ESTADOS = [
@@ -96,13 +101,25 @@ onMounted(async () => {
   await cargar()
   const solicitud = String(route.query.solicitud || '')
   if (solicitud && opcionesSolicitud.value.some(opcion => opcion.value === solicitud)) {
-    abrirCreacion()
-    formulario.value.solicitud_id = solicitud
+    router.replace({name:'solicitudes',query:{cotizar:solicitud}})
   }
+})
+
+useRefrescoVisible(async vigente => {
+  if (cargando.value) return
+  const lista = await get('/cotizaciones')
+  if (vigente()) cotizaciones.value = lista
 })
 
 // --- Formulario --------------------------------------------------------------
 const dialogo = ref(false)
+watch([dialogo, ofertaAbierta], ([simple, oferta]) => {
+  if (!asistente.guiaActiva) return
+  if (simple || oferta) {
+    asistente.cerrarChat()
+    if (asistente.guiaActiva.id === 'cotizaciones' && asistente.pasoGuia === 0) asistente.pasoGuia = 1
+  } else asistente.abrirChat()
+})
 const guardando = ref(false)
 const formularioRef = ref(null)
 const avisarValidacion = campo => notificarError(`Completa o corrige ${campo?.$props?.label || 'el campo marcado'}.`)
@@ -143,6 +160,7 @@ const guardar = async () => {
     })
 
     notificarOk(`Cotización N° ${respuesta.datos.numero} generada`)
+    if (asistente.guiaActiva?.id === 'cotizaciones') asistente.pasoGuia = 4
     dialogo.value = false
     await cargar()
   } catch (e) {
@@ -160,7 +178,7 @@ const estadoNuevo = ref('borrador')
 
 const abrirCambioEstado = (cotizacion) => {
   cotizacionParaEstado.value = cotizacion
-  estadoNuevo.value = cotizacion.estado
+  estadoNuevo.value = 'rechazada'
   dialogoEstado.value = true
 }
 
@@ -188,8 +206,8 @@ const guardarEstado = async () => {
         icono="request_quote"
       >
         <template #acciones>
-          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" icon="add" label="Solicitud y cotización" @click="abrirOferta()" />
-          <q-btn v-if="auth.puedeEditar" flat no-caps color="primary" label="Cotizar solicitud existente" @click="abrirCreacion" />
+          <q-btn v-if="auth.puedeEditar" unelevated no-caps color="primary" icon="add" data-tour="cotizacion-crear" label="Solicitud y cotización" @click="abrirOferta()" />
+          <q-btn v-if="auth.puedeEditar" flat no-caps color="primary" label="Cotizar solicitud existente" :to="{name:'solicitudes'}" />
         </template>
       </EncabezadoPagina>
 
@@ -226,8 +244,8 @@ const guardarEstado = async () => {
               :principal="{ id: 'oferta', icono: 'description', label: 'Ver oferta' }"
               @accion="abrirOferta(celda.row.solicitud_id._id)" />
             <span v-else class="row inline items-center no-wrap q-gutter-xs">
-              <FormatoInterno tipo="oferta" titulo="Abrir oferta V6" :id="celda.row._id" principal />
-              <AccionesRegistro compacto :opciones="[{ id: 'estado', icono: 'swap_horiz', label: 'Cambiar estado' }]"
+              <FormatoInterno tipo="oferta" titulo="Oferta anterior" :id="celda.row._id" principal />
+              <AccionesRegistro v-if="auth.puedeEditar && !['aceptada','rechazada'].includes(celda.row.estado)" compacto :opciones="[{ id: 'estado', icono: 'cancel', label: 'Registrar rechazo' }]"
                 @accion="abrirCambioEstado(celda.row)" />
             </span>
           </q-td>
@@ -249,6 +267,7 @@ const guardarEstado = async () => {
           <q-btn v-close-popup flat round dense icon="close" color="white" />
         </q-card-section>
 
+        <GuiaFormulario />
         <q-form ref="formularioRef" @submit="guardar" @validation-error="avisarValidacion">
           <q-card-section class="column no-wrap q-px-lg q-pt-lg q-pb-md" style="gap: 16px">
             <q-select
@@ -316,7 +335,7 @@ const guardarEstado = async () => {
         <q-card-section class="bg-primary text-white row items-center no-wrap q-px-lg q-py-md">
           <q-icon name="swap_horiz" size="28px" class="q-mr-md" />
           <div>
-            <div class="dialog-title">Cambiar estado</div>
+            <div class="dialog-title">Registrar rechazo</div>
             <div class="text-caption text-green-2">Cotización #{{ cotizacionParaEstado?.numero }}</div>
           </div>
           <q-space />
@@ -324,7 +343,7 @@ const guardarEstado = async () => {
         </q-card-section>
 
         <q-card-section class="column no-wrap q-px-lg q-pt-lg q-pb-md" style="gap: 16px">
-          <q-select v-model="estadoNuevo" outlined dense hide-bottom-space :options="ESTADOS" emit-value map-options label="Estado *" />
+          <q-select v-model="estadoNuevo" outlined dense hide-bottom-space :options="[{label:'Rechazada',value:'rechazada'}]" emit-value map-options label="Estado *" />
           <q-banner v-if="estadoNuevo === 'aceptada'" dense class="bg-green-1 text-green-10 rounded-borders">
             <template #avatar><q-icon name="info" /></template>
             Al aceptar, la solicitud pasa a estado <strong>aceptada</strong> y podrá registrarse el pago.

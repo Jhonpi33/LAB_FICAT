@@ -154,7 +154,7 @@ const cambiarActivo = async (parametro) => {
 
         <template #body-cell-acciones="celda">
           <q-td :props="celda" class="text-right">
-            <AccionesRegistro compacto :principal="{ id: 'editar', icono: 'edit', label: 'Editar' }"
+            <AccionesRegistro v-if="auth.esAdmin" compacto :principal="{ id: 'editar', icono: 'edit', label: 'Editar' }"
               :opciones="[{ id: 'estado', icono: celda.row.activo ? 'toggle_off' : 'toggle_on', label: celda.row.activo ? 'Desactivar' : 'Activar', peligro: celda.row.activo }]"
               @accion="$event === 'editar' ? abrirEdicion(celda.row) : cambiarActivo(celda.row)" />
           </q-td>
