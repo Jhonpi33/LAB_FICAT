@@ -132,7 +132,12 @@ async function responderIncidencia(id, mensaje, codigo, archivos) {
 
 /** Registra la encuesta de satisfacción (RF-098). */
 async function registrarEncuesta({ codigo, calificacion, comentario }) {
+  // Solo con el enlace privado: el código consecutivo (0042-2026) es fácil de
+  // adivinar y permitiría calificar muestras de otros clientes.
+  if (!esCodigoPrivado(String(codigo))) throw httpError(403, 'Abre el enlace privado de seguimiento que recibiste por correo.');
   const muestra = await buscarMuestra(codigo);
+  // Una sola encuesta por muestra: si ya respondió, no se duplica la calificación.
+  if (await Encuesta.exists({ muestra_id: muestra._id, estado: 'respondida', eliminado: false })) return { ok: true };
 
   const encuesta = await Encuesta.create({
     muestra_id: muestra._id,

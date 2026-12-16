@@ -111,8 +111,8 @@ function limpiar() {
     :aria-expanded="asistente.chatAbierto"
     @click="asistente.abrirChat()"
   >
-    <AvatarAsistente :tamaño="64" />
-    <span class="micro-fab-texto"><strong>{{ asistente.guiaActiva ? 'Continuar guía' : 'Soy Micro' }}</strong><small>{{ asistente.guiaActiva ? `Paso ${asistente.pasoGuia + 1} de ${asistente.guiaActiva.pasos.length}` : '¿Te acompaño?' }}</small></span>
+    <AvatarAsistente :tamaño="46" />
+    <span class="micro-fab-texto" :class="{ 'micro-fab-texto--fijo': asistente.guiaActiva }"><strong>{{ asistente.guiaActiva ? 'Continuar guía' : 'Soy Micro' }}</strong><small>{{ asistente.guiaActiva ? `Paso ${asistente.pasoGuia + 1} de ${asistente.guiaActiva.pasos.length}` : '¿Te acompaño?' }}</small></span>
     <q-tooltip self="top middle">Tu compañero de laboratorio</q-tooltip>
   </q-btn>
 
@@ -226,13 +226,14 @@ function limpiar() {
   background: white;
   color: #174d39;
   border: 1px solid #c9e5d4;
-  border-radius: 24px;
-  padding: 4px 16px 4px 4px;
-  box-shadow: 0 10px 28px rgba(27, 94, 32, 0.34), 0 0 0 4px rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  padding: 3px;
+  box-shadow: 0 6px 18px rgba(27, 94, 32, 0.22);
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 
   &:hover {
-    transform: translateY(-3px) scale(1.04);
+    transform: translateY(-2px);
+    padding-right: 14px;
   }
 }
 
@@ -351,8 +352,8 @@ function limpiar() {
 
 @media (max-width: 600px) {
   .asistente-fab {
-    right: 14px;
-    bottom: 72px;
+    right: 12px;
+    bottom: 64px;
   }
 
   .asistente-panel {
@@ -376,7 +377,10 @@ function limpiar() {
 </style>
 
 <style scoped>
-.micro-fab-texto { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.4; margin-left: 8px; }
+/* Botón compacto: solo el avatar. El texto aparece al pasar el ratón o con el
+   teclado, para no tapar la paginación ni los botones de las tablas. */
+.micro-fab-texto { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.4; margin-left: 0; max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .25s ease, opacity .2s ease, margin .25s ease; }
+.micro-fab-texto--fijo, .asistente-fab:hover .micro-fab-texto, .asistente-fab:focus-visible .micro-fab-texto { max-width: 160px; opacity: 1; margin-left: 8px; }
 .micro-fab-texto strong { font-size: 14px; }
 .micro-fab-texto small { font-size: 11px; font-weight: 400; }
 .micro-en-linea { color: #a4f0ba; font-size: 9px; vertical-align: middle; margin-left: 4px; }

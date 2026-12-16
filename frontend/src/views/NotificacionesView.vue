@@ -1115,23 +1115,19 @@ const enviarEstado = async (notificacion, body) => {
   font-weight: 600;
 }
 
-// Botón "Encolar": BLANCO con texto y borde verdes (el degradado se veía
-// oscuro contra el pie claro del diálogo).
+// Botón principal del diálogo: verde sólido, igual que en el resto de la app.
 .dlg-notif__guardar {
   height: 40px;
-  padding: 0 18px;
+  padding: 0 20px;
   border-radius: 10px;
   font-weight: 700;
-  background: #fff !important;
+  background: #2e7d32 !important;
   background-image: none !important;
-  color: #1b5e20 !important;
-  border: 1px solid #2e7d32;
-  box-shadow: 0 6px 16px rgba(46, 125, 50, 0.18);
+  color: #fff !important;
 }
 
 .dlg-notif__guardar:hover {
-  background: #f0f8f0 !important;
-  color: #1b5e20 !important;
+  background: #1b5e20 !important;
 }
 
 // --- Responsive --------------------------------------------------------------

@@ -67,7 +67,10 @@ async function actualizarPerfil(id, data) {
   usuario.nombre = data.nombre;
   if (usuario.verificadoEn && usuario.email !== email) throw httpError(400, 'El correo verificado no puede modificarse desde este formulario.');
   usuario.email = email;
-  if (data.password) usuario.password = data.password;
+  if (data.password) {
+    if (!await usuario.compararPassword(String(data.password_actual || ''))) throw httpError(400, 'La contraseña actual no es correcta.');
+    usuario.password = data.password;
+  }
 
   await usuario.save();
   return datosPublicos(usuario);

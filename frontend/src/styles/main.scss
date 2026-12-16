@@ -359,6 +359,20 @@ body { font-size: var(--escala-ui); }
   padding-top: 12px;
 }
 
+// Botones del pie: misma altura y forma en todos los diálogos. El principal
+// es verde sólido y «Cancelar» queda plano y gris, para que siempre se
+// distinga a primera vista cuál es la acción que guarda.
+.q-dialog .q-card__actions .q-btn {
+  min-height: 40px;
+  border-radius: 10px;
+  font-weight: 600;
+  padding-inline: 18px;
+}
+
+.q-dialog .q-card__actions .q-btn.q-btn--flat:not(.text-negative):not(.text-primary) {
+  color: #455a64;
+}
+
 // Inputs y selects con bordes redondeados dentro de los diálogos.
 .q-dialog .q-field--outlined .q-field__control {
   border-radius: 10px;

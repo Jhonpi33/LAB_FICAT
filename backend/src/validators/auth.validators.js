@@ -45,7 +45,14 @@ const perfilRules = [
         throw new Error('La contrasena debe tener minimo 8 caracteres y al menos un numero');
       }
       return true;
-    })
+    }),
+  // Para cambiar la contraseña hay que confirmar la actual: una sesión robada
+  // no basta para quedarse con la cuenta.
+  body('password_actual')
+    .if(body('password').notEmpty())
+    .isString()
+    .notEmpty()
+    .withMessage('Escribe tu contraseña actual para cambiarla')
 ];
 
 export { regRules, loginRules, perfilRules };

@@ -64,6 +64,18 @@ const ESTADOS = [
 ]
 
 const TIPO_LABEL = { interno: 'Interno', externo: 'Externo' }
+
+// Qué toca hacer ahora con cada solicitud, para que el flujo
+// cliente → oferta → pago → muestra se lea sin tener que adivinarlo.
+function siguientePaso(solicitud) {
+  switch (solicitud.estado) {
+    case 'pendiente': return 'Prepara la oferta y envíala al cliente.'
+    case 'cotizada': return 'Espera la firma del cliente o regístrala de forma presencial.'
+    case 'aceptada': return solicitud.requiere_pago ? 'Registra y confirma el pago del cupón.' : 'Ya puedes recibir la muestra en el laboratorio.'
+    case 'pagada': return 'Pago confirmado: recibe la muestra en el laboratorio.'
+    default: return ''
+  }
+}
 const estadoMeta = estado => ESTADOS.find(item => item.value === estado) || { label: estado, icono: 'help_outline', detalle: 'Estado actual' }
 
 const solicitudes = ref([])
@@ -328,6 +340,9 @@ const prioridadLabel = (p) => PRIORIDADES.find((x) => x.value === p)?.label || p
               <span><q-icon name="flag" size="17px" /> Prioridad {{ prioridadLabel(solicitud.prioridad) }}</span>
               <span v-if="solicitud.atencion_inmediata" class="solicitud-card__urgente"><q-icon name="bolt" size="17px" /> Atención inmediata</span>
             </div>
+            <p v-if="siguientePaso(solicitud)" class="solicitud-card__siguiente">
+              <q-icon name="arrow_forward" size="16px" /><span><strong>Siguiente paso:</strong> {{ siguientePaso(solicitud) }}</span>
+            </p>
             <div class="solicitud-card__acciones">
               <AccionesRegistro :principal="accionPrincipalSolicitud(solicitud)" :opciones="opcionesSolicitud(solicitud)"
                 @accion="ejecutarAccionSolicitud(solicitud, $event)" />
@@ -531,4 +546,17 @@ const prioridadLabel = (p) => PRIORIDADES.find((x) => x.value === p)?.label || p
 .coleccion--lista .solicitud-card__acciones { border:0; padding:0; grid-column:3; grid-row:1 / span 3; }
 .coleccion--lista .solicitud-card p { margin:0; }
 @media(max-width:900px) { .coleccion--lista .solicitud-card { grid-template-columns:1fr; } .coleccion--lista .solicitud-card__acciones { grid-column:auto; grid-row:auto; } }
+.solicitud-card__siguiente {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f1f8f2;
+  color: #24563a;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.solicitud-card__siguiente .q-icon { margin-top: 1px; flex-shrink: 0; }
 </style>

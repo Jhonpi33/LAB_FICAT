@@ -30,6 +30,10 @@ export const useAsistenteStore = defineStore('asistente', () => {
   const guardandoTutorial = ref(false)
   let guardarRemoto = null
   let claveTutorial = ''
+  // Clave aparte para recordar que el saludo ya se mostró y se pospuso:
+  // «Más tarde» no completa el recorrido, pero tampoco debe volver a
+  // saludar en cada inicio de sesión. El recorrido sigue en «Ver tutorial».
+  let claveSaludo = ''
   const pasosVisibles = computed(() => PASOS_TOUR.filter(p => p.roles.includes(rol.value) && (!p.ruta || puedeIrA(p.ruta, rol.value))))
   const paso = computed(() => pasosVisibles.value[pasoActual.value] || null)
   const esUltimoPaso = computed(() => pasoActual.value >= pasosVisibles.value.length - 1)
@@ -73,10 +77,13 @@ export const useAsistenteStore = defineStore('asistente', () => {
     puedeEditar.value = !esPublico && (usuario.rol === 'admin' || usuario.permiso_editar === true)
     guardarRemoto = opciones.guardarTutorial || null
     claveTutorial = `micro:tour:${id}:v${VERSION_TUTORIAL}`
+    claveSaludo = `micro:saludo:${id}:v${VERSION_TUTORIAL}`
     let local = false
     try { local = localStorage.getItem(claveTutorial) === 'completado' } catch { /* almacenamiento opcional */ }
     tourCompletado.value = local || usuario.tutorial?.version === VERSION_TUTORIAL && usuario.tutorial?.rol === usuario.rol
-    if (!restaurada && !esPublico && !tourCompletado.value && !tourActivo.value) mostrarBienvenida.value = true
+    let saludoPospuesto = false
+    try { saludoPospuesto = localStorage.getItem(claveSaludo) === 'pospuesto' } catch { /* almacenamiento opcional */ }
+    if (!restaurada && !esPublico && !tourCompletado.value && !saludoPospuesto && !tourActivo.value) mostrarBienvenida.value = true
   }
   function comenzarTour() {
     if (publico.value) return iniciarGuia('consulta', true)
@@ -89,7 +96,9 @@ export const useAsistenteStore = defineStore('asistente', () => {
   function omitirTour() {
     mostrarBienvenida.value = false
     tourActivo.value = false
-    // «Más tarde» no marca el recorrido como completado.
+    // «Más tarde» no marca el recorrido como completado, pero sí evita que el
+    // saludo vuelva a aparecer en cada inicio de sesión.
+    try { if (claveSaludo) localStorage.setItem(claveSaludo, 'pospuesto') } catch { /* opcional */ }
   }
   async function terminarTour() {
     omitirTour()

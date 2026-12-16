@@ -35,7 +35,8 @@ test('bienvenida separada por usuario, rol y finalización; posponer no completa
   s.configurar(encargado, { guardarTutorial: async () => { sincronizaciones++ } })
   assert.equal(s.mostrarBienvenida, true)
   s.omitirTour(); assert.equal(s.tourCompletado, false)
-  s.configurar(encargado); assert.equal(s.mostrarBienvenida, true)
+  // «Más tarde» no vuelve a saludar en el siguiente inicio de sesión.
+  s.desconectar(); s.configurar(encargado); assert.equal(s.mostrarBienvenida, false)
   s.configurar(encargado, { guardarTutorial: async () => { sincronizaciones++ } })
   await s.terminarTour(); assert.equal(sincronizaciones, 1)
   s.desconectar(); s.configurar(encargado); assert.equal(s.mostrarBienvenida, false)

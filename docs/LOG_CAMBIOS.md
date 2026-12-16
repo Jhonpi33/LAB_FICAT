@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-16 · Entrada 006 — Flujo, diálogos y asistente Micro
+
+### Qué se hizo
+- **Micro:** «Más tarde» ahora recuerda la elección (`micro:saludo:<usuario>` en el navegador), así que
+  el saludo ya no aparece en cada inicio de sesión. El recorrido sigue disponible en «Ver tutorial».
+  El botón flotante es más pequeño y solo muestra el texto al pasar el ratón o si hay una guía en curso.
+- **Diseño:** el contenido ya no queda debajo del menú lateral (el contenedor tenía `padding-left: 0`).
+  Los botones del pie de todos los diálogos tienen la misma altura y forma; «Registrar pago» y
+  «Encolar» pasan a verde sólido como el resto.
+- **Flujo:** cada tarjeta de Solicitudes muestra el «Siguiente paso» según su estado y si requiere pago.
+- **Backend:** la encuesta pública exige el enlace privado y admite una sola respuesta por muestra;
+  cambiar la contraseña desde el perfil exige `password_actual`.
+
+---
+
 ## 2026-12-16 · Entrada 005 — Limpieza de seguridad, estructura y pulido visual
 
 ### Qué se hizo

@@ -713,7 +713,9 @@ const iniciales = computed(() => {
   &__pie span { opacity:0;transition:opacity .15s ease; }
   &:hover &__pie span, &:focus-within &__pie span, &--expandido &__pie span { opacity:1;transition-delay:.12s; }
 }
-.q-page-container--nav { padding-left:0 !important; }
+/* Deja libre el ancho del menú lateral (76 px); con 0 el contenido quedaba
+   debajo del menú y se cortaban títulos y la primera columna de las tablas. */
+.q-page-container--nav { padding-left:76px !important; }
 .nav-rail-enter-active,.nav-rail-leave-active { transition:opacity .2s ease,transform .3s ease; }
 .nav-rail-enter-from,.nav-rail-leave-to { opacity:0;transform:translateX(-14px); }
 @media (max-width: 720px) {
