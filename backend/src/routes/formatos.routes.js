@@ -8,15 +8,13 @@ import { readFile } from 'node:fs/promises';
 import Cliente from '../models/Cliente.js';
 import Muestra from '../models/Muestra.js';
 import Cotizacion from '../models/Cotizacion.js';
+import Documento from '../models/FormatoInterno.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { requireRole, requireWritePermission } from '../middlewares/roles.js';
 import { httpError } from '../utils/responses.js';
 
 const base = new URL('../../plantillas/formatos/', import.meta.url);
 const catalogo = JSON.parse(await readFile(new URL('fields.json', base), 'utf8'));
-const esquema = new mongoose.Schema({ tipo: String, registro: mongoose.ObjectId, valores: Object, pdf: Buffer, firmada: Date }, { timestamps: true });
-esquema.index({ tipo: 1, registro: 1 }, { unique: true });
-const Documento = mongoose.model('FormatoInterno', esquema);
 async function valoresIniciales(tipo, origen) {
   if (tipo !== 'oferta') {
     const fecha = valor => valor ? new Date(valor).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '';

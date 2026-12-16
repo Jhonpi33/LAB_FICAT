@@ -59,15 +59,15 @@ npm run dev
 
 Abre **http://localhost:5174**.
 
-## Cuentas de demostración
+## Cuentas iniciales
 
-| Perfil | Correo | Contraseña |
-|---|---|---|
-| Administrador | `admin@sena.edu.co` | `LunaTrigoPuma9352` |
-| Encargado | `lab@sena.edu.co` | `CobreMangoCobre2704` |
-| Usuario / Cliente | `lectura@sena.edu.co` | `Lectura2026` |
+`npm run seed` (en `backend/`) crea o actualiza tres cuentas: administrador, encargado y usuario.
+Las contraseñas **no están en el código**: se leen de `SEED_ADMIN_PASSWORD`,
+`SEED_ENCARGADO_PASSWORD` y `SEED_USUARIO_PASSWORD` en `backend/.env` (mínimo 12 caracteres).
+Si alguna falta, el script genera una aleatoria y la muestra una sola vez en la consola.
+Los correos se pueden cambiar con `SEED_ADMIN_EMAIL`, `SEED_ENCARGADO_EMAIL` y `SEED_USUARIO_EMAIL`.
 
-> Se crean con `npm run seed` (en `backend/`). La primera vez también puedes correr `npm run colecciones` para crear las colecciones e índices en Atlas.
+> La primera vez también puedes correr `npm run colecciones` para crear las colecciones e índices en Atlas.
 
 ## Documentación
 

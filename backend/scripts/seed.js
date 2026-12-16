@@ -1,15 +1,27 @@
 import mongoose from 'mongoose';
 import { connectDB } from '../src/config/database.js';
+import { randomBytes } from 'node:crypto';
 import Usuario from '../src/models/Usuario.js';
 
-// Cuentas de demostración que muestra el login del frontend
-// (src/pages/LoginPage.vue). Deben coincidir exactamente con ese diseño
-// para que el botón "Probar como…" y las notas de demo funcionen.
+// Cuentas iniciales. Las contraseñas YA NO van escritas en el código: se leen
+// de las variables SEED_ADMIN_PASSWORD, SEED_ENCARGADO_PASSWORD y
+// SEED_USUARIO_PASSWORD del .env. Si falta alguna, se genera una aleatoria y
+// se muestra UNA sola vez en la consola para que la guardes.
+// Los correos se pueden cambiar con SEED_ADMIN_EMAIL, etc.
+function clave(variable) {
+  const valor = process.env[variable]?.trim();
+  if (valor) {
+    if (valor.length < 12) throw new Error(`${variable} debe tener al menos 12 caracteres.`);
+    return { valor, generada: false };
+  }
+  return { valor: randomBytes(12).toString('base64url'), generada: true };
+}
+
 const CUENTAS = [
   {
     nombre: 'Encargado',
-    email: 'lab@sena.edu.co',
-    password: 'CobreMangoCobre2704',
+    email: process.env.SEED_ENCARGADO_EMAIL || 'lab@sena.edu.co',
+    clave: clave('SEED_ENCARGADO_PASSWORD'),
     rol: 'encargado',
     activo: true,
     permiso_editar: true,
@@ -17,8 +29,8 @@ const CUENTAS = [
   },
   {
     nombre: 'Administrador',
-    email: 'admin@sena.edu.co',
-    password: 'LunaTrigoPuma9352',
+    email: process.env.SEED_ADMIN_EMAIL || 'admin@sena.edu.co',
+    clave: clave('SEED_ADMIN_PASSWORD'),
     rol: 'admin',
     activo: true,
     permiso_editar: true,
@@ -26,8 +38,8 @@ const CUENTAS = [
   },
   {
     nombre: 'Usuario Cliente',
-    email: 'lectura@sena.edu.co',
-    password: 'Lectura2026',
+    email: process.env.SEED_USUARIO_EMAIL || 'lectura@sena.edu.co',
+    clave: clave('SEED_USUARIO_PASSWORD'),
     rol: 'usuario',
     activo: true,
     permiso_editar: false,
@@ -37,7 +49,7 @@ const CUENTAS = [
 
 // Crea la cuenta si no existe; si existe, la actualiza (rol, permisos y
 // contraseña). La contraseña se hashea en el hook pre('save') del modelo.
-async function upsertCuenta({ email, password, ...datos }) {
+async function upsertCuenta({ email, clave: { valor: password, generada }, ...datos }) {
   const existe = await Usuario.findOne({ email });
 
   if (existe) {
@@ -49,6 +61,7 @@ async function upsertCuenta({ email, password, ...datos }) {
     await Usuario.create({ email, password, ...datos });
     console.log(`Creada: ${email} (${datos.rol})`);
   }
+  if (generada) console.log(`  Contraseña generada para ${email}: ${password}  (guárdala; no se volverá a mostrar)`);
 }
 
 async function run() {

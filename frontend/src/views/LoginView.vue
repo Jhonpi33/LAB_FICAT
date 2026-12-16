@@ -22,7 +22,6 @@ import { requerido, esEmail } from '@/utils/reglas'
 import { mostrarSalpicadura } from '@/splash/controlador'
 import logoSena from '@/assets/logo-labficat.png'
 
-const mostrarDemo = import.meta.env.DEV
 const router = useRouter()
 const auth = useAuthStore()
 const general = useGeneralStore()
@@ -252,21 +251,6 @@ const iniciarSesion = async () => {
           <q-separator />
 
           <q-card-section class="text-caption texto-suave">
-            <div v-if="mostrarDemo" class="cuentas-demo">
-              <q-icon name="badge" size="14px" class="q-mr-xs" />
-              Cuentas de demostración
-              <div class="cuentas-demo__lista">
-                <div class="cuenta">
-                  <span class="cuenta__email">admin@sena.edu.co</span>
-                  <span class="cuenta__pass">LunaTrigoPuma9352</span>
-                </div>
-                <div class="cuenta">
-                  <span class="cuenta__email">lab@sena.edu.co</span>
-                  <span class="cuenta__pass">CobreMangoCobre2704</span>
-                </div>
-              </div>
-            </div>
-
             <!-- Acceso para clientes: tarjeta clicable con jerarquía clara -->
             <router-link :to="{ name: 'seguimiento' }" class="cta-consulta">
               <span class="cta-consulta__icono">
@@ -281,9 +265,6 @@ const iniciarSesion = async () => {
           </q-card-section>
         </q-card>
 
-        <p class="text-center text-caption texto-suave q-mt-md q-mb-none">
-          <q-icon name="dns" size="14px" class="q-mr-xs" />{{ general.urlApi }}
-        </p>
       </div>
     </main>
   </div>
@@ -690,46 +671,6 @@ $verde-suave: #c8e6c9;
   transform: translateX(3px);
 }
 
-// Cuentas de demostración, presentadas como filas ordenadas.
-.cuentas-demo {
-  margin-bottom: 16px;
-}
-
-.cuentas-demo__lista {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.cuenta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.6);
-}
-
-.cuenta__email {
-  font-weight: 600;
-  color: #424242;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cuenta__pass {
-  font-family: 'Roboto Mono', 'IBM Plex Mono', monospace;
-  font-size: 11px;
-  color: #616161;
-  background: #f1f3f5;
-  padding: 2px 8px;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
 
 // Inputs más redondeados y con fondo translúcido, a juego con el vidrio.
 :deep(.q-field--outlined .q-field__control) {

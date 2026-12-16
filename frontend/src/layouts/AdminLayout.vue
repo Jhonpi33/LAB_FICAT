@@ -484,7 +484,6 @@ const iniciales = computed(() => {
 
 // --- Cabecera ------------------------------------------------------------------
 .cabecera {
-  position: relative;
   background: linear-gradient(105deg, #ffffff 0%, #f6faf7 56%, #edf5ef 100%);
   color: #20352a;
   border-bottom: 1px solid #dce8df;
@@ -825,13 +824,25 @@ const iniciales = computed(() => {
     font-size: 0.82rem;
   }
 
+  // Pie en una sola línea: el nombre largo se recorta en vez de ocupar dos
+  // filas y tapar contenido en pantallas pequeñas.
   .pie {
-    padding: 10px 14px;
+    padding: 8px 14px;
+    flex-wrap: nowrap;
+  }
+
+  .pie__izq {
+    min-width: 0;
+  }
+
+  .pie__izq span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .pie__der {
-    width: 100%;
-    flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
   .pie__item {

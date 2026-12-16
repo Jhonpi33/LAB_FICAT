@@ -17,7 +17,7 @@ const emit = defineEmits(['accion'])
 
 <template>
   <div class="acciones-registro" :class="{ 'acciones-registro--compacto': compacto }">
-    <q-btn v-if="permitida(principal)" unelevated no-caps color="primary" :dense="compacto"
+    <q-btn v-if="permitida(principal)" unelevated no-caps color="green-1" text-color="primary" :dense="compacto"
       :icon="principal.icono" :label="principal.label" class="acciones-registro__principal"
       @click="emit('accion', principal.id)" />
     <q-btn v-for="opcion in opcionesVisibles" :key="opcion.id" flat round :dense="compacto"
@@ -31,7 +31,10 @@ const emit = defineEmits(['accion'])
 
 <style scoped>
 .acciones-registro { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; width: 100%; }
-.acciones-registro__principal { min-height: 38px; border-radius: 9px; padding-inline: 13px; font-weight: 700; }
+.acciones-registro__principal { min-height: 38px; border-radius: 9px; padding-inline: 13px; font-weight: 700; border: 1px solid #c8e6c9; }
+/* Botón principal suave: en tablas con muchas filas un verde sólido por fila
+   compite con el contenido; el verde lleno queda para las acciones de página. */
+.acciones-registro__principal:hover { background: #c8e6c9 !important; }
 .acciones-registro__opciones { width: 38px; height: 38px; background: #edf6ee; }
 .acciones-registro__opciones:hover { background: #deefdf; }
 .acciones-registro--compacto .acciones-registro__principal,

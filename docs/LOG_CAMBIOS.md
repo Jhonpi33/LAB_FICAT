@@ -5,6 +5,36 @@
 
 ---
 
+## 2026-12-16 · Entrada 005 — Limpieza de seguridad, estructura y pulido visual
+
+### Qué se hizo
+- **Seguridad:** se quitaron del login y del README las contraseñas de las cuentas demo
+  (estaban dentro del bundle de producción). `scripts/seed.js` ahora las lee de
+  `SEED_*_PASSWORD` o genera una aleatoria. Se agregó límite de peticiones por IP
+  (`middlewares/limites.js`, con `express-rate-limit`) en login, registro, rutas públicas,
+  formulario de seguimiento y asistente. Se eliminó `HojaDeVida_SENA_JhonPimiento.json`,
+  que era una copia del secreto OAuth de Google. `npm audit fix` cerró las alertas de vite,
+  body-parser, qs, semver y follow-redirects.
+- **Estructura:** los modelos `FormatoInterno` y `RegistroPendiente`, antes definidos dentro
+  de una ruta y de un servicio, pasaron a `models/`. Se borraron 11 archivos vacíos del plan
+  inicial que nadie importaba.
+- **Visual:** la cabecera vuelve a ser fija (un `position: relative` la sacaba de su sitio y
+  dejaba ~70 px vacíos sobre cada pantalla); las tablas respetan la alineación de cada
+  columna en vez de centrar todo; el botón de acción de cada fila es suave en lugar de verde
+  sólido; los botones ya no salen en MAYÚSCULAS en Seguimiento y diálogos; el pie de página
+  en móvil ocupa una sola línea; se quitó la URL de la API que se mostraba bajo el login.
+
+### Para qué se hizo
+Cerrar los riesgos más graves del análisis técnico del 16 de diciembre y dejar la interfaz
+más limpia y consistente.
+
+### Pendiente
+- [ ] Rotar el secreto OAuth en Google Cloud (el archivo `client_secret_*.json` sigue en la raíz).
+- [ ] Cambiar las contraseñas de las cuentas demo en la base desplegada.
+- [ ] Actualizar mongoose a 9 y sharp a 0.35 (cambios mayores, requieren pruebas).
+
+---
+
 ## 2026-10-09 · Entrada 004 — Se crearon las 18 colecciones en Atlas
 
 ### Qué se hizo

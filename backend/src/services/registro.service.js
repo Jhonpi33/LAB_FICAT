@@ -1,12 +1,8 @@
-import mongoose from 'mongoose';
 import Usuario from '../models/Usuario.js';
+import Registro from '../models/RegistroPendiente.js';
 import { enviarCorreo, enlace, huella, nuevoToken } from './correo.service.js';
 import { httpError } from '../utils/responses.js';
 
-const Registro = mongoose.model('RegistroPendiente', new mongoose.Schema({
-  email: { type: String, unique: true }, token: String,
-  vence: { type: Date, expires: 0 }, enviado: Date
-}));
 
 export async function iniciarRegistro(email) {
   if (await Usuario.exists({ email })) return;

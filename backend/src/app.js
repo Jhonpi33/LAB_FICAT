@@ -25,8 +25,13 @@ import eventosRoutes from './routes/eventos.routes.js';
 import errorHandler from './middlewares/errorHandler.js';
 import mongoose from 'mongoose';
 import { requireDatabase } from './middlewares/database.js';
+import { limitePublico, limiteAsistente } from './middlewares/limites.js';
 
 const app = express();
+
+// Render (y el túnel de Cloudflare) ponen un proxy delante: sin esto todas
+// las peticiones parecerían venir de la misma IP y los límites no servirían.
+app.set('trust proxy', 1);
 
 app.use(helmet());
 const originsPermitidos = config.FRONTEND_URL.split(',').map((origin) => origin.trim()).filter(Boolean);
@@ -49,6 +54,7 @@ app.get('/api/health', (req, res) => {
 
 // Permite que Render compruebe la API mientras Atlas se recupera, pero evita
 // que las rutas de negocio fallen con errores de Mongoose poco claros.
+app.use('/api/micro/consulta', limiteAsistente);
 app.use('/api/micro', microRoutes);
 app.use('/api', requireDatabase);
 
@@ -65,7 +71,7 @@ app.use('/api/cotizaciones', cotizacionesRoutes);
 app.use('/api/pagos', pagosRoutes);
 app.use('/api/analisis', analisisRoutes);
 app.use('/api/incidencias', incidenciasRoutes);
-app.use('/api/publico', publicoRoutes);
+app.use('/api/publico', limitePublico, publicoRoutes);
 app.use('/api/informes', informesRoutes);
 app.use('/api/notificaciones', notificacionesRoutes);
 app.use('/api/facturas', facturasRoutes);

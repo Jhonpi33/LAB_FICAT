@@ -59,6 +59,13 @@ html {
   background: rgba(105, 190, 119, 0.24);
 }
 
+// Botones sin MAYÚSCULAS forzadas en toda la app. Quasar las aplica por
+// defecto y había que recordar `no-caps` en cada q-btn; las pantallas que lo
+// olvidaban (Seguimiento, diálogos) se veían distintas al resto.
+.q-btn {
+  text-transform: none;
+}
+
 // =============================================================================
 // 3. TIPOGRAFÍA
 // =============================================================================
