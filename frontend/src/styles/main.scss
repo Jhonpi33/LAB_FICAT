@@ -676,3 +676,13 @@ body { font-size: var(--escala-ui); }
 @media (prefers-reduced-motion: reduce) {
   .page-enter-active, .page-leave-active { transition: none; }
 }
+
+// Nombre de la sección al pasar el cursor por el menú lateral recogido.
+.q-tooltip.nav-rail-tooltip {
+  background: #1e513b;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 8px;
+}

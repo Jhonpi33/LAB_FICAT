@@ -48,7 +48,9 @@ const menuPausadoPorSeleccion = ref(false)
 function abrirMenuHover() {
   if (!menuPausadoPorSeleccion.value && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     clearTimeout(temporizadorCierreMenu)
-    temporizadorCierreMenu = setTimeout(() => { general.menuAbierto = true }, 120)
+    // Intención de uso: solo se abre si el cursor se queda ~0,4 s. Al pasar de
+    // camino hacia la tabla ya no se despliega ni tapa la información.
+    temporizadorCierreMenu = setTimeout(() => { general.menuAbierto = true }, 400)
   }
 }
 
@@ -451,6 +453,7 @@ const iniciales = computed(() => {
               <span class="nav-rail__icono"><q-icon :name="opcion.icono" size="20px" /></span>
               <span class="nav-rail__texto">{{ opcion.titulo }}</span>
               <q-badge v-if="opcion.badge" color="negative" rounded :label="opcion.badge" class="nav-rail__badge" />
+              <q-tooltip v-if="!general.menuAbierto" anchor="center right" self="center left" :offset="[10, 0]" :delay="150" class="nav-rail-tooltip">{{ opcion.titulo }}</q-tooltip>
             </button>
           </section>
         </nav>
@@ -693,31 +696,31 @@ const iniciales = computed(() => {
   border-radius: 0 0 18px 0;
   box-shadow: 8px 0 28px rgba(16, 42, 28, .12);
   transition: width .16s ease-in, box-shadow .16s ease; // se recoge rápido
-  &:hover, &:has(:focus-visible), &--expandido { width: 252px; box-shadow: 12px 0 36px rgba(16,42,28,.2); transition: width .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease; }
+  &:has(:focus-visible), &--expandido { width: 216px; box-shadow: 12px 0 36px rgba(16,42,28,.2); transition: width .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease; }
   &__marca { height:76px;width:100%;display:flex;align-items:center;gap:12px;padding:0 17px;border:0;border-bottom:1px solid rgba(255,255,255,.14);background:linear-gradient(145deg,rgba(255,255,255,.09),transparent);text-align:left;white-space:nowrap;color:white;cursor:pointer; }
   &__marca img { width:40px;height:40px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.15); }
   &__marca-texto { display:flex;flex-direction:column;gap:3px;min-width:0;opacity:0;transform:translateX(-5px);transition:opacity .18s ease,transform .22s ease; }
   &__marca-texto strong { font-size:13px;letter-spacing:.11em; }
   &__marca-texto small { color:#9cafA5;font-size:10px;letter-spacing:0; }
-  &:hover &__marca-texto, &:has(:focus-visible) &__marca-texto, &--expandido &__marca-texto { opacity:1;transform:translateX(0);transition-delay:.08s; }
+  &:has(:focus-visible) &__marca-texto, &--expandido &__marca-texto { opacity:1;transform:translateX(0);transition-delay:.08s; }
   &__expandir { margin-left:auto;opacity:0;color:#9cafA5;transition:opacity .16s ease,transform .25s ease; }
-  &:hover &__expandir, &:has(:focus-visible) &__expandir, &--expandido &__expandir { opacity:1;transform:rotate(180deg); }
+  &:has(:focus-visible) &__expandir, &--expandido &__expandir { opacity:1;transform:rotate(180deg); }
   &__grupos { flex:1; overflow:auto; padding:6px 12px 16px; scrollbar-width:thin; }
   &__grupo { padding:7px 0 8px; border-top:1px solid rgba(255,255,255,.13); }
   &__grupo:first-child { border-top:0; }
   &__grupo-titulo { height:24px;padding:3px 10px;color:#b4d0bd;font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .15s ease; }
-  &:hover &__grupo-titulo, &:has(:focus-visible) &__grupo-titulo, &--expandido &__grupo-titulo { opacity:1; transition-delay:.12s; }
+  &:has(:focus-visible) &__grupo-titulo, &--expandido &__grupo-titulo { opacity:1; transition-delay:.12s; }
   &__enlace { width:100%; height:44px; display:flex; align-items:center; gap:13px; position:relative; margin:3px 0; padding:0 11px; border:0; border-radius:12px; color:#d2e2d7; background:transparent; text-align:left; cursor:pointer; transition:background .2s ease,color .2s ease,transform .2s ease; }
   &__enlace:hover { color:#fff; background:rgba(255,255,255,.14); transform:translateX(2px); }
   &__enlace--activo { color:#fff; background:linear-gradient(135deg,#37a96b,#238451); box-shadow:0 5px 16px rgba(35,132,81,.3); }
   &__icono { width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:10px; }
   &__enlace--activo &__icono { background:rgba(255,255,255,.17); }
   &__texto { white-space:nowrap;opacity:0;transform:translateX(-5px);transition:opacity .16s ease,transform .22s ease; }
-  &:hover &__texto, &:has(:focus-visible) &__texto, &--expandido &__texto { opacity:1;transform:translateX(0);transition-delay:.1s; }
+  &:has(:focus-visible) &__texto, &--expandido &__texto { opacity:1;transform:translateX(0);transition-delay:.1s; }
   &__badge { margin-left:auto; }
   &__pie { min-height:54px;display:flex;align-items:center;gap:12px;padding:0 20px;border-top:1px solid rgba(255,255,255,.1);color:#9cafA5;white-space:nowrap; }
-  &__pie span { opacity:0;transition:opacity .15s ease; }
-  &:hover &__pie span, &:has(:focus-visible) &__pie span, &--expandido &__pie span { opacity:1;transition-delay:.12s; }
+  &__pie span { opacity:0;transition:opacity .15s ease;font-size:12px;overflow:hidden;text-overflow:ellipsis; }
+  &:has(:focus-visible) &__pie span, &--expandido &__pie span { opacity:1;transition-delay:.12s; }
 }
 /* Deja libre el ancho del menú lateral (76 px); con 0 el contenido quedaba
    debajo del menú y se cortaban títulos y la primera columna de las tablas. */
